@@ -5,7 +5,7 @@
   'use strict';
 
   var S = window.TV_SETTINGS, F = window.Feeds, TZ = S.timeZone;
-  var data = { events: [], board: {}, hebcal: [], pageSlides: [], study: null, zmanim: null, hebDate: null };
+  var data = { events: [], board: {}, hebcal: [], pageSlides: [], study: null, calendar: null, zmanim: null, hebDate: null };
   var playlist = [], index = 0, timer = null, current = null, showing = 0, failures = 0, resting = false;
   var pages = [], page = 0, pageTimer = null, homeTimer = null, inSpot = false, spotLeft = 0;
   var startedAt = Date.now(), zmanimDay = '', hebKey = '';
@@ -103,13 +103,15 @@
           return j && j[0] ? F.slidesFromHtml(j[0].content.rendered) : [];
         })
         : Promise.resolve([]),
-      get('study', siteUrl(S.studyFeed), true)
+      get('study', siteUrl(S.studyFeed), true),
+      get('calendar', siteUrl(S.calendarFeed), true, function (j) { return { events: (j && j.events || []).filter(function (e) { return e.featured; }) }; })
     ]).then(function (r) {
       data.events = r[0] || [];
       data.board = r[1] || {};
       data.hebcal = r[2] || [];
       data.pageSlides = r[3] || [];
       data.study = r[4];
+      data.calendar = r[5];
       renderShabbat();
       renderStudy();
       buildPages();
@@ -385,11 +387,16 @@
 
   /* ---------- slides ---------- */
 
+  // Flyers of the featured upcoming events from the site's calendar, between any slides of your own.
+  // If the calendar can't be read, slides are made from the events feed instead.
   function buildPlaylist() {
-    var own = data.pageSlides.concat(S.slides || []), made = [];
-    F.featured(data.events, nowStamp(), {
-      days: S.eventSlides.days, max: S.eventSlides.max, maxRepeats: S.eventSlides.maxRepeats, hide: S.hideFromList
-    }).forEach(function (e) { made.push({ type: 'event', event: e }); });
+    var own = data.pageSlides.concat(S.slides || []), stamp = nowStamp();
+    var made = F.calendarFlyers(data.calendar, stamp, S.eventSlides.days, S.eventSlides.max).map(function (e) { return { type: 'flyer', event: e }; });
+    if (!made.length) {
+      F.featured(data.events, stamp, {
+        days: S.eventSlides.days, max: S.eventSlides.max, maxRepeats: S.eventSlides.maxRepeats, hide: S.hideFromList
+      }).forEach(function (e) { made.push({ type: 'event', event: e }); });
+    }
     if (S.kiddushSlide) made.splice(Math.min(1, made.length), 0, { type: 'kiddush' });
     playlist = F.interleave(own, made, S.generatedEvery);
   }
@@ -457,6 +464,17 @@
       (pic ? scan : '') + '</div>' + (pic ? '' : '<div class="side">' + scan + '</div>');
   }
 
+  // A flyer on the left, and beside it the date, how soon, and a QR code to the event's page
+  function flyerHtml(e, src) {
+    var day = today(), d = F.dayOf(e.start) < day ? day : F.dayOf(e.start), live = e.start <= nowStamp();
+    var date = F.multiDay(e) ? F.shortDay(F.dayOf(e.start)) + ' – ' + F.shortDay(F.dayOf(e.end)) : dateOf(d, { weekday: 'long', month: 'long', day: 'numeric' });
+    return '<div class="flyer-pic"><div class="blur" style="' + bg(src) + '"></div><img src="' + esc(src) + '" alt=""></div>' +
+      '<div class="flyer-side"><div class="kicker">' + (live ? 'Happening now' : 'Coming up') + '</div>' +
+      '<div class="f-date">' + esc(date) + '</div>' + (e.allDay ? '' : '<div class="f-time">' + esc(F.formatTime(e.start)) + '</div>') +
+      (live ? '' : '<span class="pill' + (d === day ? ' today' : '') + '">' + esc(F.countdown(d, day)) + '</span>') +
+      (e.url ? '<div class="f-qr">' + qr(e.url, 3) + '<p>' + (e.register ? 'Scan to register' : 'Scan for details') + '</p></div>' : '') + '</div>';
+  }
+
   function kiddushSlideHtml() {
     var weeks = F.kiddushWeeks(data.hebcal, data.board, nowStamp(), 4);
     return '<div><div class="kicker">Kiddush board</div><h1>Sponsor a Kiddush</h1>' +
@@ -487,6 +505,14 @@
       ready = (e.image ? loadImage(e.image).then(function () { return true; }, function () { return false; }) : Promise.resolve(false)).then(function (pic) {
         el.className += ' event-slide' + (pic ? '' : ' no-image');
         el.innerHTML = eventHtml(e, pic);
+      });
+    } else if (slide.type === 'flyer') {
+      var fe = slide.event;
+      ready = loadImage(fe.image).then(function () { return fe.image; }, function () {
+        return fe.smallImage && fe.smallImage !== fe.image ? loadImage(fe.smallImage).then(function () { return fe.smallImage; }, function () { return ''; }) : '';
+      }).then(function (src) {
+        el.className += src ? ' flyer-slide' : ' event-slide no-image';
+        el.innerHTML = src ? flyerHtml(fe, src) : eventHtml(fe, false);
       });
     } else if (slide.type === 'kiddush') {
       el.className += ' kiddush-slide';
