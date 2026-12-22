@@ -1,12 +1,14 @@
-/* Chabad Oakland TV: puts the slides, videos, events, Shabbat times and Kiddush board on the screen.
+/* Chabad Oakland TV: the clock and dates, this Shabbat, today's zmanim and study, upcoming events, the Kiddush
+   board, and your slides and videos, which take over the lower part of the screen in turns.
    Add ?now=2026-11-14T11:00:00-08:00 to the address to preview the screen at another time. */
 (function () {
   'use strict';
 
   var S = window.TV_SETTINGS, F = window.Feeds, TZ = S.timeZone;
-  var data = { events: [], board: {}, hebcal: [], pageSlides: [] };
+  var data = { events: [], board: {}, hebcal: [], pageSlides: [], study: null, zmanim: null, hebDate: null };
   var playlist = [], index = 0, timer = null, current = null, showing = 0, failures = 0, resting = false;
-  var startedAt = Date.now();
+  var pages = [], page = 0, pageTimer = null, homeTimer = null, inSpot = false, spotLeft = 0;
+  var startedAt = Date.now(), zmanimDay = '', hebKey = '';
 
   function $(id) { return document.getElementById(id); }
   function noop() {}
@@ -15,6 +17,7 @@
   if (preview && !isNaN(new Date(preview))) offset = new Date(preview) - Date.now();
   function now() { return new Date(Date.now() + offset); }
   function nowStamp() { return F.stampOf(now(), TZ); }
+  function today() { return F.dayOf(nowStamp()); }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -23,11 +26,11 @@
   }
 
   function clockOf(date) { return F.formatTime(F.stampOf(date, TZ)); }
-  function weekdayShort(date) { return new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(date); }
-  function shortDate(day) {
-    return new Date(Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8)))
-      .toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+  function timeHtml(date) { var t = clockOf(date).split(' '); return esc(t[0]) + '<small>' + esc(t[1]) + '</small>'; }
+  function dateOf(day, opts) {
+    return new Date(Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6, 8))).toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, opts));
   }
+  function shortDate(day) { return dateOf(day, { weekday: 'short', month: 'short', day: 'numeric' }); }
 
   /* ---------- fit the 1920 × 1080 canvas to the screen ---------- */
 
@@ -37,6 +40,28 @@
   }
   addEventListener('resize', fit);
   fit();
+
+  /* ---------- the fixed parts: portrait, organisation, footer ---------- */
+
+  $('portrait').src = S.portrait.src;
+  $('cap1').textContent = S.portrait.title;
+  $('cap2').textContent = S.portrait.subtitle;
+  $('org-logo').src = S.org.logo;
+  $('org-name').textContent = S.org.name;
+  $('org-web').textContent = S.org.web;
+  $('foot').innerHTML = S.footer.map(esc).join('<i>✦</i>');
+
+  // Gold sparks rising behind the content; settings.sparks sets how many (0 for none)
+  (function () {
+    var box = $('sparks'), html = '';
+    for (var i = 0; i < (S.sparks || 0); i++) {
+      var size = 2 + Math.random() * 4, dur = 12 + Math.random() * 16;
+      html += '<i class="spark" style="left:' + (Math.random() * 100).toFixed(1) + '%;width:' + size.toFixed(1) + 'px;height:' + size.toFixed(1) +
+        'px;animation-duration:' + dur.toFixed(1) + 's;animation-delay:-' + (Math.random() * dur).toFixed(1) + 's;--dx:' +
+        Math.round(Math.random() * 120 - 60) + 'px;--o:' + (.35 + Math.random() * .55).toFixed(2) + '"></i>';
+    }
+    box.innerHTML = html;
+  })();
 
   /* ---------- loading, with the last good copy kept for when the internet drops ---------- */
 
@@ -60,11 +85,12 @@
     }).catch(function () { return recall(key); });
   }
 
+  var place = '&latitude=' + S.latitude + '&longitude=' + S.longitude + '&tzid=' + encodeURIComponent(TZ);
+
   function hebcalUrl() {
-    var day = F.dayOf(nowStamp());
+    var day = today();
     return 'https://www.hebcal.com/hebcal?v=1&cfg=json&c=on&s=on&maj=on&min=off&mod=off&nx=off&ss=off&mf=off&i=off&M=on' +
-      '&b=' + S.candleMinutes + '&latitude=' + S.latitude + '&longitude=' + S.longitude + '&tzid=' + encodeURIComponent(TZ) +
-      '&start=' + F.isoDay(F.addDays(day, -1)) + '&end=' + F.isoDay(F.addDays(day, 42));
+      '&b=' + S.candleMinutes + place + '&start=' + F.isoDay(F.addDays(day, -1)) + '&end=' + F.isoDay(F.addDays(day, 42));
   }
 
   function refresh() {
@@ -76,15 +102,44 @@
         ? get('slides', siteUrl('/wp-json/wp/v2/pages?slug=' + encodeURIComponent(S.slidesPage) + '&_fields=content'), true, function (j) {
           return j && j[0] ? F.slidesFromHtml(j[0].content.rendered) : [];
         })
-        : Promise.resolve([])
+        : Promise.resolve([]),
+      get('study', siteUrl(S.studyFeed), true)
     ]).then(function (r) {
       data.events = r[0] || [];
       data.board = r[1] || {};
       data.hebcal = r[2] || [];
       data.pageSlides = r[3] || [];
-      renderSide();
+      data.study = r[4];
+      renderShabbat();
+      renderStudy();
+      buildPages();
       checkRest();
     });
+  }
+
+  // Zmanim and the Hebrew date are for one day; fetch them again when the day (or, for the date, sunset) passes
+  function refreshDay() {
+    var day = today();
+    if (day !== zmanimDay) {
+      zmanimDay = day;
+      get('zmanim', 'https://www.hebcal.com/zmanim?cfg=json' + place + '&date=' + F.isoDay(day), true, function (j) { return j.times; })
+        .then(function (t) { data.zmanim = t; renderZmanim(); updateHebDate(); });
+    }
+    updateHebDate();
+  }
+
+  function updateHebDate() {
+    var day = today(), sunset = data.zmanim && data.zmanim.sunset ? new Date(data.zmanim.sunset) : null;
+    var after = sunset && F.dayOf(F.stampOf(sunset, TZ)) === day && now() >= sunset;
+    var key = day + (after ? 'n' : '');
+    if (key === hebKey) return;
+    hebKey = key;
+    get('hebdate', 'https://www.hebcal.com/converter?cfg=json&g2h=1&gy=' + day.slice(0, 4) + '&gm=' + +day.slice(4, 6) + '&gd=' + +day.slice(6, 8) + (after ? '&gs=on' : ''), true)
+      .then(function (c) {
+        data.hebDate = F.hebrewDates(c);
+        $('heb-en').textContent = data.hebDate ? data.hebDate.en : F.hebrewDate(now(), TZ);
+        $('heb-he').textContent = data.hebDate ? data.hebDate.he : '';
+      });
   }
 
   /* ---------- QR codes ---------- */
@@ -102,69 +157,109 @@
     var n = q.getModuleCount(), d = '';
     for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
     return '<span class="qr"><svg width="' + n * cell + '" height="' + n * cell + '" viewBox="0 0 ' + n + ' ' + n +
-      '" shape-rendering="crispEdges"><path d="' + d + '" fill="#0b1a3a"/></svg></span>';
+      '" shape-rendering="crispEdges"><path d="' + d + '" fill="#1a0f07"/></svg></span>';
   }
 
-  /* ---------- header clock ---------- */
+  /* ---------- clock and dates ---------- */
 
   function tick() {
     var date = now(), t = clockOf(date).split(' ');
-    $('clock').innerHTML = esc(t[0]) + '<small>' + esc(t[1]) + '</small>';
-    $('today').textContent = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric' }).format(date);
-    $('hebdate').textContent = F.hebrewDate(date, TZ);
+    $('hm').textContent = t[0];
+    $('ampm').textContent = t[1];
+    $('greg').textContent = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(date);
+    if (!$('heb-en').textContent) $('heb-en').textContent = F.hebrewDate(date, TZ);
+    refreshDay();
+    renderZmanim();
     checkRest();
     if (nowStamp().slice(9, 13) === S.reloadAt.replace(':', '') && Date.now() - startedAt > 3600000) location.reload();
   }
 
-  /* ---------- right column and bottom cards ---------- */
-
-  function place(e) {
-    if (!e.location || /3014 Lakeshore/i.test(e.location)) return '';
-    return e.location.split(',')[0];
-  }
-
-  function renderEvents() {
-    var stamp = nowStamp(), today = F.dayOf(stamp), box = $('event-list');
-    var list = F.upcoming(data.events, stamp, S.eventDays, S.hideFromList).slice(0, 40);
-    if (!list.length) {
-      box.innerHTML = '<p class="empty">' + (data.events.length
-        ? 'Nothing else is on the calendar for the next two weeks.'
-        : 'Events will appear here once the screen can reach jewishoakland.org.') + '</p>';
-      return;
-    }
-    box.innerHTML = F.groupByDay(list, today).map(function (g) {
-      return '<section class="day"><h4>' + esc(F.formatDay(g.day, today)) + '</h4>' + g.events.map(function (e) {
-        var live = !e.allDay && e.start <= stamp && stamp < e.end;
-        var note = [F.multiDay(e) ? 'Until ' + F.shortDay(F.dayOf(e.end)) : '', place(e)].filter(Boolean).join(' · ');
-        return '<div class="ev' + (live ? ' now' : '') + '"><time>' + (e.allDay ? 'All day' : F.formatTime(e.start)) + '</time><div><b>' +
-          esc(e.title) + '</b>' + (note ? '<small>' + esc(note) + '</small>' : '') + '</div></div>';
-      }).join('') + '</section>';
-    }).join('');
-    trimEvents();
-  }
-
-  // Drop whatever runs past the bottom of the list, and any day left without events
-  function trimEvents() {
-    var box = $('event-list'), bottom = box.getBoundingClientRect().bottom + 1;
-    Array.prototype.forEach.call(box.querySelectorAll('.ev'), function (ev, i) {
-      if (i > 0 && ev.getBoundingClientRect().bottom > bottom) ev.parentNode.removeChild(ev);
-    });
-    Array.prototype.forEach.call(box.querySelectorAll('.day'), function (day) {
-      if (!day.querySelector('.ev')) day.parentNode.removeChild(day);
-    });
-  }
+  /* ---------- this Shabbat ---------- */
 
   function isYomTov(p) { return p.holiday && F.weekdayOf(p.day) !== 6; }
 
+  // Kabbalat Shabbat on Friday and Shabbat Services in the morning, from the events calendar
+  function services(p) {
+    var friday = F.dayOf(F.stampOf(p.candles, TZ)), out = [];
+    (S.shabbatServices || []).forEach(function (title) {
+      var t = title.toLowerCase();
+      var e = data.events.filter(function (x) {
+        var d = F.dayOf(x.start);
+        return x.title.toLowerCase() === t && d >= friday && d <= p.day;
+      })[0];
+      if (e) out.push({ title: e.title, time: F.formatTime(e.start) });
+    });
+    return out;
+  }
+
   function renderShabbat() {
-    var p = F.currentOrNext(F.holyDays(data.hebcal, TZ), now()), card = $('shabbat-card');
+    var p = F.currentOrNext(F.holyDays(data.hebcal, TZ), now()), card = $('shabbat');
     if (!p) {
-      card.innerHTML = '<div class="eyebrow">Shabbat</div><h3>Shabbat Shalom</h3>';
+      card.innerHTML = '<div><div class="kicker">Shabbat</div><div class="sh-title">Shabbat Shalom</div></div>';
       return;
     }
-    card.innerHTML = '<div class="eyebrow">' + (isYomTov(p) ? 'Yom Tov' : 'This Shabbat') + '</div><h3>' + esc(p.name) + '</h3>' +
-      '<div class="times"><div><span>Candles</span> <b>' + weekdayShort(p.candles) + ' ' + clockOf(p.candles) + '</b></div>' +
-      '<div><span>' + (isYomTov(p) ? 'Ends' : 'Havdalah') + '</span> <b>' + weekdayShort(p.havdalah) + ' ' + clockOf(p.havdalah) + '</b></div></div>';
+    var yt = isYomTov(p), day = today(), candleDay = F.dayOf(F.stampOf(p.candles, TZ)), endDay = F.dayOf(F.stampOf(p.havdalah, TZ));
+    var lead = candleDay <= day ? (yt ? 'Yom Tov' : 'This Shabbat') : 'Coming up';
+    var title = yt ? p.name : 'Shabbat ' + p.name;
+    var svc = services(p).map(function (s) { return '<span class="sh-svc">' + esc(s.title) + '<b>' + esc(s.time) + '</b></span>'; }).join('');
+    card.innerHTML =
+      '<div style="min-width:0"><div class="kicker">' + esc(lead) + ' · ' + esc(dateOf(candleDay, { weekday: 'long', month: 'long', day: 'numeric' })) + '</div>' +
+      '<div class="sh-title">' + esc(title) + '</div>' +
+      '<div class="sh-sub">' + (p.hebrew ? '<span class="sh-he" dir="rtl" lang="he">' + esc(p.hebrew) + '</span>' : '') + svc + '</div></div>' +
+      '<div class="sh-time"><div class="kicker">Candle lighting</div><div class="t">' + timeHtml(p.candles) + '</div>' +
+      '<div class="d">' + esc(shortDate(candleDay)) + '</div><div class="in">' + esc(F.countdown(candleDay, day).replace(/^In/, 'in')) + '</div></div>' +
+      '<div class="sh-line"></div>' +
+      '<div class="sh-time"><div class="kicker">' + (yt ? 'Yom Tov ends' : 'Shabbat ends') + '</div><div class="t">' + timeHtml(p.havdalah) + '</div>' +
+      '<div class="d">' + esc(shortDate(endDay)) + '</div><div class="in">&nbsp;</div></div>';
+    // A long parsha or holiday name gets smaller type rather than being cut off
+    var t = card.querySelector('.sh-title'), size = 62;
+    while (t.scrollWidth > t.clientWidth && size > 40) t.style.fontSize = (size -= 2) + 'px';
+  }
+
+  /* ---------- zmanim and today's study ---------- */
+
+  var zmanimShown = '';
+  function renderZmanim() {
+    var tiles = F.zmanimTiles(data.zmanim, now());
+    var key = tiles.map(function (z) { return z.state; }).join() + zmanimDay;
+    if (key === zmanimShown && tiles.length) return;
+    zmanimShown = key;
+    $('zmanim').innerHTML = tiles.map(function (z) {
+      return '<div class="zman ' + z.state + '"><div class="he" dir="rtl" lang="he">' + esc(z.he) + '</div><div class="en">' + esc(z.en) +
+        '</div><div class="t">' + timeHtml(z.at) + '</div></div>';
+    }).join('');
+  }
+
+  function renderStudy() {
+    var items = data.study && data.study.items || [];
+    $('study-list').innerHTML = items.length
+      ? items.map(function (s) { return '<div class="st"><span>' + esc(s.label) + '</span><b>' + esc(s.text) + '</b></div>'; }).join('')
+      : '<p class="empty">Today’s study will appear here once the screen can reach jewishoakland.org.</p>';
+  }
+
+  /* ---------- the rotating card: upcoming events, then the Kiddush ---------- */
+
+  function eventsPages() {
+    var stamp = nowStamp(), day = today(), per = S.eventsPerPage;
+    var list = F.upcoming(data.events, stamp, S.eventDays, S.hideFromList).slice(0, per * S.maxEventPages);
+    if (!list.length) {
+      return [{ title: 'Upcoming Events', html: '<p class="empty">' + (data.events.length
+        ? 'Nothing else is on the calendar for the next two weeks.'
+        : 'Events will appear here once the screen can reach jewishoakland.org.') + '</p>' }];
+    }
+    var out = [];
+    for (var i = 0; i < list.length; i += per) {
+      out.push({ title: 'Upcoming Events', html: list.slice(i, i + per).map(function (e) {
+        var d = F.dayOf(e.start) < day ? day : F.dayOf(e.start); // a multi-day event already under way shows as today
+        var when = e.allDay ? (F.multiDay(e) ? 'Until ' + F.shortDay(F.dayOf(e.end)) : 'All day') : F.formatTime(e.start);
+        var live = !e.allDay && e.start <= stamp && stamp < e.end;
+        var pill = live ? 'Now' : F.countdown(d, day);
+        return '<div class="ev"><div class="date"><span>' + esc(dateOf(d, { weekday: 'short' }) + ' · ' + dateOf(d, { month: 'short' })) + '</span><b>' +
+          +d.slice(6, 8) + '</b></div><div class="what"><b>' + esc(e.title) + '</b><small>' + esc(when) + '</small></div>' +
+          '<span class="pill' + (d === day ? ' today' : '') + '">' + esc(pill) + '</span></div>';
+      }).join('') });
+    }
+    return out;
   }
 
   function sponsorText(list) {
@@ -173,20 +268,83 @@
     }).join(' and ');
   }
 
-  function renderKiddush() {
-    var w = F.kiddushWeeks(data.hebcal, data.board, nowStamp(), 1)[0];
-    $('kiddush-card').innerHTML = '<div class="txt"><div class="eyebrow">Kiddush · ' + esc(shortDate(w.day)) + '</div>' +
-      (w.sponsors.length
-        ? '<div class="sponsor">This week’s Kiddush is sponsored by ' + sponsorText(w.sponsors) + '</div>'
-        : '<div class="open">Open for sponsorship<span>Scan to sponsor this week’s Kiddush</span></div>') +
-      '</div>' + qr(S.kiddushPage, 3);
+  function kiddushPage() {
+    var weeks = F.kiddushWeeks(data.hebcal, data.board, nowStamp(), 3), w = weeks[0];
+    var next = weeks.slice(1).map(function (x) {
+      return esc(shortDate(x.day)) + ' · ' + (x.sponsors.length ? sponsorText(x.sponsors) : '<b>Open</b>');
+    }).join('<br>');
+    return {
+      title: 'Kiddush',
+      html: '<div class="kid"><div><div class="k-week">This week · ' + esc(shortDate(w.day)) + ' · ' + esc(w.name) + '</div>' +
+        (w.sponsors.length
+          ? '<div class="k-who">Sponsored by ' + sponsorText(w.sponsors) + '</div>'
+          : '<div class="k-open">Open for sponsorship</div><div class="k-who" style="font-size:24px;color:var(--muted)">Dedicate it in honor or in memory of someone dear.</div>') +
+        (next ? '<div class="k-next">' + next + '</div>' : '') + '</div>' +
+        '<div class="k-qr">' + qr(S.kiddushPage, 4) + '<p>Scan to sponsor</p></div></div>'
+    };
   }
 
-  function renderSide() {
-    $('daily').textContent = S.dailyNote || ''; // first, since it takes room from the events list
-    renderEvents();
-    renderShabbat();
-    renderKiddush();
+  function buildPages() {
+    pages = eventsPages();
+    pages.push(kiddushPage());
+    if (page >= pages.length) page = 0;
+    showPage(page, true);
+  }
+
+  function showPage(i, instant) {
+    var p = pages[i];
+    if (!p) return;
+    $('rot-title').textContent = p.title;
+    $('rot-dots').innerHTML = pages.length > 1 ? pages.map(function (x, k) { return '<i' + (k === i ? ' class="on"' : '') + '></i>'; }).join('') : '';
+    var body = $('rot-body'), el = document.createElement('div');
+    el.className = 'page';
+    el.innerHTML = p.html;
+    Array.prototype.forEach.call(body.children, function (old) {
+      old.classList.remove('in');
+      setTimeout(function () { old.parentNode && old.parentNode.removeChild(old); }, instant ? 0 : 650);
+    });
+    body.appendChild(el);
+    setTimeout(function () { el.classList.add('in'); }, instant ? 0 : 400);
+  }
+
+  function nextPage() {
+    clearTimeout(pageTimer);
+    pageTimer = setTimeout(nextPage, S.rotateSeconds * 1000);
+    if (inSpot || resting || pages.length < 2) return;
+    page = (page + 1) % pages.length;
+    showPage(page);
+  }
+
+  /* ---------- switching between the home view and the slides ---------- */
+
+  function goHome() {
+    inSpot = false;
+    clearTimeout(timer);
+    showing++;
+    $('spot').classList.add('away');
+    $('home').classList.remove('away');
+    setTimeout(function () {
+      if (inSpot || !current) return;
+      stopMedia(current);
+      current.parentNode && current.parentNode.removeChild(current);
+      current = null;
+    }, 800);
+    progress(0);
+    clearTimeout(homeTimer);
+    homeTimer = setTimeout(goSpot, S.homeSeconds * 1000);
+  }
+
+  function goSpot() {
+    clearTimeout(homeTimer);
+    if (resting) return;
+    buildPlaylistIfDone();
+    if (!playlist.length) { homeTimer = setTimeout(goSpot, S.homeSeconds * 1000); return; }
+    inSpot = true;
+    failures = 0;
+    spotLeft = S.slidesPerTurn;
+    $('home').classList.add('away');
+    $('spot').classList.remove('away');
+    nextSlide();
   }
 
   /* ---------- Shabbat and Yom Tov ---------- */
@@ -200,28 +358,29 @@
     if (!!p === resting) return;
     resting = !!p;
     if (resting) {
-      clearTimeout(timer);
-      showing++;
-      if (current) { stopMedia(current); current.parentNode.removeChild(current); current = null; }
-      progress(0);
+      clearTimeout(homeTimer);
+      goHome();
+      clearTimeout(homeTimer);
       renderRest(p);
       $('rest').hidden = false;
+      $('screen').classList.add('still'); // nothing moves on Shabbat
     } else {
       $('rest').hidden = true;
-      index = playlist.length;
-      nextSlide();
+      $('screen').classList.remove('still');
+      renderShabbat();
+      goHome();
     }
   }
 
   function renderRest(p) {
     var yt = isYomTov(p), w = F.kiddushWeeks(data.hebcal, data.board, nowStamp(), 1)[0];
-    var kid = !yt && w.sponsors.length ? '<p class="kid">Kiddush is sponsored by ' + sponsorText(w.sponsors) + '</p>' : '';
+    var kid = !yt && w.sponsors.length ? '<p class="kid-line">Kiddush is sponsored by ' + sponsorText(w.sponsors) + '</p>' : '';
     $('rest').innerHTML = '<div class="he">' + (yt ? 'חג שמח' : 'שבת שלום') + '</div>' +
       '<h1>' + (yt ? 'Good Yom Tov' : 'Shabbat Shalom') + '</h1>' +
-      '<h2>' + esc(p.name) + '</h2>' +
-      '<div class="times"><div><span>Candle lighting</span><b>' + weekdayShort(p.candles) + ' ' + clockOf(p.candles) + '</b></div>' +
-      '<div><span>' + (yt ? 'Yom Tov ends' : 'Shabbat ends') + '</span><b>' + weekdayShort(p.havdalah) + ' ' + clockOf(p.havdalah) + '</b></div></div>' +
-      kid + '<div class="foot">Chabad Jewish Center of Oakland</div>';
+      '<h2>' + esc(yt ? p.name : 'Shabbat ' + p.name) + '</h2>' +
+      '<div class="times"><div><span>Candle lighting</span><b>' + esc(dateOf(F.dayOf(F.stampOf(p.candles, TZ)), { weekday: 'short' })) + ' ' + clockOf(p.candles) + '</b></div>' +
+      '<div><span>' + (yt ? 'Yom Tov ends' : 'Shabbat ends') + '</span><b>' + esc(dateOf(p.day, { weekday: 'short' })) + ' ' + clockOf(p.havdalah) + '</b></div></div>' +
+      kid + '<div class="foot-rest">' + esc(S.org.name) + '</div>';
   }
 
   /* ---------- slides ---------- */
@@ -233,7 +392,13 @@
     }).forEach(function (e) { made.push({ type: 'event', event: e }); });
     if (S.kiddushSlide) made.splice(Math.min(1, made.length), 0, { type: 'kiddush' });
     playlist = F.interleave(own, made, S.generatedEvery);
-    if (!playlist.length) playlist = [{ type: 'text', title: 'Chabad Jewish Center of Oakland', text: 'jewishoakland.org' }];
+  }
+
+  function buildPlaylistIfDone() {
+    if (index >= playlist.length || !playlist.length) {
+      buildPlaylist();
+      index = 0;
+    }
   }
 
   function progress(seconds) {
@@ -282,11 +447,11 @@
   function bg(src) { return 'background-image:url(&quot;' + esc(src) + '&quot;)'; }
 
   function eventHtml(e, pic) {
-    var when = F.whenText(e, F.dayOf(nowStamp()));
-    var scan = e.url ? '<div class="scan">' + qr(e.url, pic ? 4 : 6) + '<div><b>Scan for details</b>and to sign up</div></div>' : '';
+    var when = F.whenText(e, today());
+    var scan = e.url ? '<div class="scan">' + qr(e.url, pic ? 3 : 5) + '<div><b>Scan for details</b>and to register</div></div>' : '';
     var where = e.location ? (/3014 Lakeshore/i.test(e.location) ? 'At the Chabad Center, 3014 Lakeshore Ave' : e.location) : '';
     return (pic ? '<div class="pic"><div class="blur" style="' + bg(e.image) + '"></div><img src="' + esc(e.image) + '" alt=""></div>' : '') +
-      '<div class="info"><div class="eyebrow">Coming up</div><h1>' + esc(e.title) + '</h1><div class="when">' + esc(when) + '</div>' +
+      '<div class="info"><div class="kicker">' + (e.start <= nowStamp() ? 'Happening now' : 'Coming up') + '</div><h1>' + esc(e.title) + '</h1><div class="when">' + esc(when) + '</div>' +
       (where ? '<div class="where">' + esc(where) + '</div>' : '') +
       (e.description ? '<p class="about">' + esc(e.description) + '</p>' : '') +
       (pic ? scan : '') + '</div>' + (pic ? '' : '<div class="side">' + scan + '</div>');
@@ -294,14 +459,13 @@
 
   function kiddushSlideHtml() {
     var weeks = F.kiddushWeeks(data.hebcal, data.board, nowStamp(), 4);
-    return '<div><div class="eyebrow">Kiddush board</div><h1>Sponsor a Kiddush</h1>' +
-      '<p class="lead">Dedicate a Kiddush in honor or in loving memory of someone dear, or to celebrate a birthday, anniversary, yahrzeit or simcha.</p>' +
+    return '<div><div class="kicker">Kiddush board</div><h1>Sponsor a Kiddush</h1>' +
+      '<p class="lead">In honor or in loving memory of someone dear, or for a birthday, anniversary, yahrzeit or simcha.</p>' +
       '<div class="weeks">' + weeks.map(function (w) {
         return '<div class="week"><div class="d">' + esc(shortDate(w.day)) + '</div><div class="who">' + esc(w.name) + ' · ' +
           (w.sponsors.length ? sponsorText(w.sponsors) : '<span class="open">Open for sponsorship</span>') + '</div></div>';
       }).join('') + '</div></div>' +
-      '<div class="side">' + qr(S.kiddushPage, 7) + '<p>Scan to sponsor</p><small>' + esc(S.kiddushShort) + '</small>' +
-      (S.kiddushPrices ? '<small class="prices">' + esc(S.kiddushPrices) + '</small>' : '') + '</div>';
+      '<div class="side">' + qr(S.kiddushPage, 5) + '<p>Scan to sponsor</p><small>' + esc(S.kiddushShort) + '</small></div>';
   }
 
   // Build the slide off screen, wait until it can show, then fade it in over the last one
@@ -398,29 +562,29 @@
       stopMedia(el);
       if (el.parentNode) el.parentNode.removeChild(el);
       failures++;
-      // Skip a slide that won't load; if nothing loads (no internet), slow down instead of spinning
-      if (token === showing) timer = setTimeout(done, failures > playlist.length ? 30000 : 300);
+      // Skip a slide that won't load; if nothing loads (no internet), go back to the home view
+      if (token !== showing) return;
+      if (failures >= playlist.length) goHome();
+      else timer = setTimeout(done, 300);
     });
   }
 
   function nextSlide() {
     clearTimeout(timer);
-    if (resting) return;
-    if (index >= playlist.length) {
-      buildPlaylist();
-      index = 0;
-    }
+    if (resting || !inSpot) return;
+    if (spotLeft-- <= 0) { goHome(); return; }
+    buildPlaylistIfDone();
+    if (!playlist.length) { goHome(); return; }
     show(playlist[index++]);
   }
 
   /* ---------- start ---------- */
 
+  $('spot').classList.add('away');
   tick();
   setInterval(tick, 5000);
-  // The list is trimmed to fit, so trim again once the web fonts have arrived
-  if (document.fonts) document.fonts.addEventListener('loadingdone', function () { renderEvents(); });
-  addEventListener('load', renderEvents);
   setInterval(refresh, S.refreshMinutes * 60000);
-  setInterval(renderEvents, 60000);
-  refresh().then(function () { if (!resting) nextSlide(); });
+  setInterval(function () { renderShabbat(); buildPages(); }, 5 * 60000);
+  pageTimer = setTimeout(nextPage, S.rotateSeconds * 1000);
+  refresh().then(function () { if (!resting) goHome(); });
 })();
