@@ -51,10 +51,25 @@
   $('org-web').textContent = S.org.web;
   $('foot').innerHTML = S.footer.map(esc).join('<i>✦</i>');
 
+  // On a TV with Chromecast built in (such as the Vizio), cast.html opens this page with ?cast=1 inside the DashCast
+  // app, which shows it in a frame. Those TVs have less power than a computer, so the screen draws fewer sparks and
+  // no blurred backgrounds there. If DashCast opens the page directly instead of in its frame ("force"), the page
+  // itself keeps the Cast session alive, and is told not to close when no phone stays connected.
+  var onCast = new URLSearchParams(location.search).has('cast'), framed = window.top !== window.self;
+  if (onCast) document.documentElement.className += ' cast';
+  if (onCast && !framed) {
+    var castSdk = document.createElement('script');
+    castSdk.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+    castSdk.onload = function () {
+      window.cast.framework.CastReceiverContext.getInstance().start({ disableIdleTimeout: true, skipPlayersLoad: true });
+    };
+    document.head.appendChild(castSdk);
+  }
+
   // Gold sparks rising behind the content; settings.sparks sets how many (0 for none)
   (function () {
     var box = $('sparks'), html = '';
-    for (var i = 0; i < (S.sparks || 0); i++) {
+    for (var i = 0; i < ((onCast ? S.castSparks : S.sparks) || 0); i++) {
       var size = 2 + Math.random() * 4, dur = 12 + Math.random() * 16;
       html += '<i class="spark" style="left:' + (Math.random() * 100).toFixed(1) + '%;width:' + size.toFixed(1) + 'px;height:' + size.toFixed(1) +
         'px;animation-duration:' + dur.toFixed(1) + 's;animation-delay:-' + (Math.random() * dur).toFixed(1) + 's;--dx:' +
