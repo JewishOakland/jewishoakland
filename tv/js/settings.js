@@ -19,6 +19,13 @@ window.TV_SETTINGS = {
     logo: 'https://www.jewishoakland.org/wp-content/uploads/2026/12/tv-logo-building.png'
   },
   sparks: 40,                              // gold sparks drifting up behind the screen; 0 for none (they always stop on Shabbat)
+  castSparks: 16,                          // fewer on a TV with Chromecast built in, which has less power
+
+  // Showing the screen on a TV with Chromecast built in (the Vizio), from tv/cast.html. It uses DashCast, a free,
+  // open-source Cast app (github.com/madmod/dashcast) that shows a web page full screen; no registration needed.
+  //   reloadHours  DashCast reloads the whole page this often (0 = never). The page already refreshes its
+  //                information every 10 minutes and reloads itself at reloadAt, so this is only a safety net.
+  dashCast: { appId: '84912283', namespace: 'urn:x-cast:com.madmod.dashcast', reloadHours: 0 },
 
   // The line along the bottom; each part is separated by a small star
   footer: ['Zmanim for Oakland, CA', '3014 Lakeshore Ave · (510) 545-6770', 'Shacharis Monday–Friday at 7:30 AM'],
