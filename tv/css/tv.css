@@ -202,6 +202,18 @@ body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: anti
 .scan b { display: block; color: var(--ink); font-size: 23px; font-weight: 500; }
 .event-slide .side .scan { margin: 0; flex-direction: column; text-align: center; }
 
+/* Flyer slide: the event's flyer, and its date, countdown and QR code beside it */
+.flyer-slide { display: grid; grid-template-columns: 1fr 290px; background: var(--panel-solid); }
+.flyer-pic { position: relative; overflow: hidden; background: #0a0603; }
+.flyer-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.flyer-side { padding: 30px 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border-left: 1px solid var(--line); background: linear-gradient(180deg, rgba(224, 154, 98, .12), rgba(217, 173, 98, .03)); }
+.flyer-side .kicker { font-size: 18px; }
+.f-date { margin-top: 10px; font-family: var(--serif); font-weight: 600; font-size: 34px; line-height: 1.1; color: var(--gold-hi); }
+.f-time { margin-top: 4px; font-size: 30px; font-weight: 300; }
+.flyer-side .pill { margin-top: 12px; }
+.f-qr { margin-top: 18px; }
+.f-qr p { margin-top: 8px; font-size: 18px; color: var(--muted); }
+
 .kiddush-slide { background: linear-gradient(150deg, #4a2a14 0%, #2a1a0e 60%, var(--panel-solid) 100%); padding: 40px 52px; display: grid; grid-template-columns: 1fr 230px; gap: 40px; }
 .kiddush-slide h1 { margin-top: 10px; font-family: var(--serif); font-weight: 600; font-size: 58px; line-height: 1; color: var(--gold-hi); }
 .kiddush-slide .lead { margin-top: 10px; font-size: 22px; line-height: 1.4; color: #e3e6ee; }
