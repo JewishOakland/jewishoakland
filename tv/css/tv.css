@@ -58,6 +58,8 @@ body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: anti
   100% { transform: translate(calc(var(--dx, 30px) * -.6), -1140px) scale(.4); opacity: 0; }
 }
 .still .spark { animation: none; opacity: 0; }
+/* On a Chromecast-built-in TV, blurred backgrounds cost too much; a dim plain backdrop instead */
+.cast .slide .blur { display: none; }
 
 /* ---------- left: portrait and the organisation ---------- */
 .left { position: absolute; left: 48px; top: 40px; width: 560px; height: 1000px; display: flex; flex-direction: column; }
