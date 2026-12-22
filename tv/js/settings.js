@@ -27,6 +27,7 @@ window.TV_SETTINGS = {
   eventsFeed: '/civicrm/event/ical/?reset=1&list=1',
   kiddushBoard: '/wp-json/kiddush/v1/board',
   studyFeed: '/wp-json/chabad-tv/v1/study',   // today's Chitas and Rambam (from chabad.org, through the site)
+  calendarFeed: '/wp-json/chabad/v1/calendar', // the site's calendar, with the flyers of featured events
   kiddushPage: 'https://www.jewishoakland.org/shul/kiddush-sponsorship/',
   kiddushShort: 'jewishoakland.org/shul/kiddush-sponsorship', // printed under the QR code
   slidesPage: 'tv-slides',                 // slug of the WordPress page whose pictures and videos are the slides; '' to turn off
@@ -40,7 +41,9 @@ window.TV_SETTINGS = {
   maxEventPages: 3,
   hideFromList: ['Shacharis'],             // daily services that would crowd the list
 
-  // The screen shows its home view (zmanim, study, events) for homeSeconds, then slidesPerTurn slides, and back
+  // The screen shows its home view (zmanim, study, events) for homeSeconds, then slidesPerTurn slides, and back.
+  // The slides are the flyers of upcoming featured events (mark an event featured on the site, with a picture, to add it),
+  // plus anything on the TV Slides page and in `slides` below.
   homeSeconds: 40,
   rotateSeconds: 10,                       // the events and Kiddush card turns its page this often
   slidesPerTurn: 2,
@@ -51,22 +54,16 @@ window.TV_SETTINGS = {
   // { type: 'youtube', id: 'dQw4w9WgXcQ' }                       plays to the end, muted
   // { type: 'page', src: 'https://docs.google.com/…/embed', seconds: 60 }   any web page, e.g. published Google Slides
   // { type: 'text', title: 'Welcome', text: 'A line or two', background: 'https://…/photo.jpg', seconds: 10 }
-  slides: [
-    {
-      type: 'text',
-      title: 'Welcome to Chabad of Oakland',
-      text: 'Come as you are. Every Jew is family here.',
-      background: 'https://www.jewishoakland.org/wp-content/uploads/2018/12/gallery2-1-768x512.jpg'
-    }
-  ],
+  slides: [],
 
   secondsPerSlide: 12,
   maxVideoMinutes: 10,                     // move on after this even if a video hasn't ended
 
-  // Slides made from the events feed: one-off events (not weekly classes) in the next few weeks
-  eventSlides: { days: 45, max: 6, maxRepeats: 3 },
+  // Flyer slides: featured events up to `days` ahead, at most `max` of them. If the calendar can't be read,
+  // slides are made from the events feed instead, for one-off events (titles on the calendar at most maxRepeats times)
+  eventSlides: { days: 60, max: 8, maxRepeats: 3 },
   kiddushSlide: false,                     // a full slide of the coming Kiddush weeks (the Kiddush is also on the events card)
-  generatedEvery: 2,                       // one generated slide after every 2 of your own
+  generatedEvery: 1,                       // one flyer after each of your own slides
 
   // On Shabbat and Yom Tov, from candle lighting to havdalah:
   //   'static'  a still "Shabbat Shalom" screen with the times and Kiddush sponsor. No clock, slides or video
