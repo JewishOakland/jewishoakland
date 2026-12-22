@@ -23,7 +23,7 @@ The screen checks the website every 10 minutes. It reloads itself at 3:30 AM eac
 
 ## Putting it on the website
 
-The events calendar only shares its data with pages on jewishoakland.org, so the screen must be served from the site itself. Upload the whole `tv/` folder (without `tests/` and `server/`) to the site's web root, so it opens at:
+The events calendar only shares its data with pages on jewishoakland.org, so the screen must be served from the site itself. Upload the whole `tv/` folder (without `tests/`, `server/` and `tools/`) to the site's web root, so it opens at:
 
 **https://www.jewishoakland.org/tv/**
 
@@ -67,6 +67,32 @@ Most TVs' built-in browsers are slow and fall asleep. A small streaming stick or
   `chrome --kiosk --autoplay-policy=no-user-gesture-required https://www.jewishoakland.org/tv/`
   and add that to the computer's start-up programs.
 
+### Vizio and other TVs with Chromecast built in
+
+A Vizio can't install apps or open a web page by itself, but it has Chromecast built in. The screen runs on it inside **DashCast** (Cast app ID `84912283`, [github.com/madmod/dashcast](https://github.com/madmod/dashcast)), a free, open-source Cast app that shows a web page full screen. No registration, fee or extra box is needed.
+
+**Starting it:** open **https://www.jewishoakland.org/tv/cast.html** in Chrome on an Android phone or a computer, on the center's Wi-Fi, tap the button and choose the TV. The page sends DashCast the screen's address (`/tv/?cast=1`), and the screen then stays on the TV until the TV is switched off, even after the phone leaves. Opening the page again on the same phone or computer reconnects to the TV without reloading it, and offers a *Reload the screen* button. iPhones can't start it.
+
+How it behaves on the TV:
+
+- DashCast shows the page in a frame. The `/tv/` files are sent without an `X-Frame-Options` header, which is what allows this; if the site ever adds one for every file, leave `/tv/` out.
+- With `?cast=1` the page draws fewer sparks (`castSparks`) and no blurred backgrounds, because the TV has less power than a computer.
+- The page refreshes its information every 10 minutes and reloads itself at 3:30 AM, inside DashCast too. DashCast can also reload the whole page on a timer (`dashCast.reloadHours` in `js/settings.js`), but that is off: a reload during Shabbat would flash the still screen.
+- If DashCast is ever told to open the page directly instead of in its frame ("force"), the page keeps the Cast session alive itself.
+- DashCast is run by its author on GitHub Pages and uses an older Google receiver library. If either stops working, the screen will need another receiver.
+
+On the TV: *System → CEC* on, *Power Mode → Quick Start*, *Auto Power Off → Off*.
+
+**After the TV restarts.** Nothing on the TV can reopen the screen by itself: Chromecast has no "open this app when switched on" setting, and a web page can only start casting when someone taps. Something on the center's Wi-Fi has to ask the TV. `tools/keep-screen-on.py` does that from any computer that stays on at the center, or from an old Android phone with Termux. Once a minute it checks the TV, and when the TV is on and showing nothing else, it opens the screen in DashCast. It leaves the TV alone when someone is casting something else, and it doesn't switch on a TV that is off unless given `--wake`.
+
+    pip install pychromecast
+    python3 tools/keep-screen-on.py --list
+    python3 tools/keep-screen-on.py --tv "Main Room TV" --hours 6-23
+
+Run it at start-up (Windows: Task Scheduler, "At log on"; Mac: a Login Item; Linux: a systemd service or `@reboot` in cron). If the center has Home Assistant, the [DashCast integration](https://github.com/AlexxIT/DashCast) can do the same with an automation.
+
+A streaming stick with Fully Kiosk Browser (above) is the other way: it opens the screen by itself whenever the power comes on.
+
 Set the device to 4K output (3840 × 2160) and turn off screen savers and sleep. The page is drawn at 1920 × 1080 and scaled to fit exactly, so it looks the same at any resolution and stays sharp in 4K. Turn off the TV's own overscan ("Just Scan", "Screen Fit" or "Full Pixel") so the edges aren't cut off.
 
 ## Previewing
@@ -83,10 +109,12 @@ Opened from anywhere other than jewishoakland.org, the page can't read the event
 | Path | What it is |
 | --- | --- |
 | `index.html` | The page |
+| `cast.html` | The "Show on the TV" button for TVs with Chromecast built in |
 | `css/tv.css` | Colours, type and layout. Colours are at the top, in `:root` |
 | `js/settings.js` | The settings above |
 | `js/feeds.js` | Reads the events calendar, Kiddush board, Hebcal and the slides page. No screen code, so it can be tested |
 | `js/tv.js` | Runs the screen: clock, Shabbat card, zmanim, study, the events and Kiddush card, slides and videos, sparks and the Shabbat page |
+| `tools/keep-screen-on.py` | Reopens the screen on the Vizio after it restarts (runs on a computer at the center) |
 | `server/tv-daily-study.php` | The WordPress add-on that passes on today's study from chabad.org |
 | `tests/feeds.test.js` | Tests for `feeds.js`. Run `node --test tv/tests/*.test.js` |
 
