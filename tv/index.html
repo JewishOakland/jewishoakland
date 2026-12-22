@@ -8,49 +8,70 @@
 <link rel="icon" href="https://www.jewishoakland.org/wp-content/uploads/2019/01/cropped-logo-sm-2-32x32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="css/tv.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Figtree:wght@300;400;500;600&family=Frank+Ruhl+Libre:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/tv.css?v=20261222">
 </head>
 <body>
 <div id="screen">
+  <div class="sparks" id="sparks" aria-hidden="true"></div>
 
-  <header class="top">
-    <div class="brand">
-      <span class="logo"><img src="https://www.jewishoakland.org/wp-content/uploads/2018/12/cropped-logo-new-1.png" alt=""></span>
+  <aside class="left">
+    <figure class="portrait">
+      <div class="arch"><img id="portrait" alt=""></div>
+      <figcaption>
+        <div class="cap1" id="cap1"></div>
+        <div class="cap2" id="cap2"></div>
+      </figcaption>
+    </figure>
+    <div class="org">
+      <img class="org-logo" id="org-logo" alt="">
       <div>
-        <b>Chabad Jewish Center of Oakland</b>
-        <span>3014 Lakeshore Ave · jewishoakland.org · (510) 545-6770</span>
+        <div class="org-name" id="org-name"></div>
+        <div class="org-web" id="org-web"></div>
       </div>
     </div>
-    <div class="now">
-      <div class="clock" id="clock"></div>
-      <div class="dates">
-        <span id="today"></span>
-        <span class="heb" id="hebdate"></span>
-      </div>
-    </div>
-  </header>
-
-  <main class="stage" id="stage" aria-live="off"></main>
-  <div class="progress"><i id="progress"></i></div>
-
-  <section class="band">
-    <div class="card shabbat-card" id="shabbat-card"></div>
-    <div class="card kiddush-card" id="kiddush-card"></div>
-  </section>
-
-  <aside class="events">
-    <h2>Coming up</h2>
-    <div class="event-list" id="event-list"></div>
-    <p class="daily" id="daily"></p>
   </aside>
+
+  <main class="right">
+    <header class="top">
+      <div class="clock"><span id="hm"></span><span class="ampm" id="ampm"></span></div>
+      <div class="dates">
+        <div class="greg" id="greg"></div>
+        <div class="heb-en" id="heb-en"></div>
+        <div class="heb-he" id="heb-he" dir="rtl" lang="he"></div>
+      </div>
+    </header>
+
+    <section class="card shabbat" id="shabbat"></section>
+
+    <div class="home" id="home">
+      <section class="zmanim" id="zmanim"></section>
+      <div class="bottom">
+        <section class="card study">
+          <h3>Today’s Study</h3>
+          <div class="study-list" id="study-list"></div>
+        </section>
+        <section class="card rotator">
+          <div class="rot-head"><h3 id="rot-title"></h3><div class="dots" id="rot-dots"></div></div>
+          <div class="rot-body" id="rot-body"></div>
+        </section>
+      </div>
+    </div>
+
+    <section class="card spot" id="spot" aria-live="off">
+      <div class="stage" id="stage"></div>
+      <div class="progress"><i id="progress"></i></div>
+    </section>
+  </main>
+
+  <footer class="foot" id="foot"></footer>
 
   <div class="rest" id="rest" hidden></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="js/settings.js"></script>
-<script src="js/feeds.js"></script>
-<script src="js/tv.js"></script>
+<script src="js/settings.js?v=20261222b"></script>
+<script src="js/feeds.js?v=20261222b"></script>
+<script src="js/tv.js?v=20261222b"></script>
 </body>
 </html>

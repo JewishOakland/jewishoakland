@@ -1,0 +1,5 @@
+# The TV screen (see the tv/ folder in the JewishOakland repo). Serve index.html, never cache it for long.
+DirectoryIndex index.html
+<FilesMatch "\.(html|js|css)$">
+	Header set Cache-Control "no-cache"
+</FilesMatch>
