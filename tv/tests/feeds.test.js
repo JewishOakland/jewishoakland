@@ -232,3 +232,33 @@ test('marks the zmanim already passed and the next one', () => {
   assert.ok(F.zmanimTiles(times, new Date('2026-12-22T20:00:00-08:00')).every((t) => t.state === 'past'));
   assert.deepEqual(F.zmanimTiles(null, new Date()), []);
 });
+
+test('takes featured events with flyers from the site calendar', () => {
+  const feed = { events: [
+    { title: 'Shacharis', start: '2027-01-12 07:30:00', end: null, featured: false, image: '' },
+    { title: 'Year-End Giving', start: '2026-12-13 00:00:00', end: '2026-12-31 23:59:00', featured: true, info: 'https://x.org/give/',
+      image: 'https://x.org/wp-content/uploads/2026/12/year-end-slide-2026-1024x384.jpg' },
+    { title: 'CTeen Babka Bake', start: '2027-01-17 17:30:00', end: null, featured: true, reg: true, where: '3014 Lakeshore Ave, Oakland',
+      post: 'https://x.org/featured/cteen-babka-bake/', info: 'https://x.org/civicrm/event/info/?id=3632',
+      image: 'https://x.org/wp-content/uploads/2026/12/cteen-babka-bake-banner-jan17-1024x384.jpg' },
+    { title: 'JWC Candle Making', start: '2027-01-13 19:00:00', end: null, featured: true, image: 'https://x.org/c.jpg' },
+    { title: 'JWC Candle Making', start: '2027-02-13 19:00:00', end: null, featured: true, image: 'https://x.org/c.jpg' },
+    { title: 'No flyer', start: '2027-01-14 19:00:00', end: null, featured: true, image: '' },
+    { title: 'Too far', start: '2027-06-01 19:00:00', end: null, featured: true, image: 'https://x.org/f.jpg' },
+    { title: 'Over', start: '2026-12-01 19:00:00', end: null, featured: true, image: 'https://x.org/o.jpg' }
+  ] };
+  const f = F.calendarFlyers(feed, '20261222T130000', 45, 8);
+  assert.deepEqual(f.map((e) => e.title), ['Year-End Giving', 'JWC Candle Making', 'CTeen Babka Bake']);
+  assert.equal(f[0].allDay, true);
+  assert.equal(f[0].end, '20261231T235900');
+  assert.equal(f[0].url, 'https://x.org/give/');
+  const babka = f[2];
+  assert.equal(babka.start, '20270117T173000');
+  assert.equal(babka.end, babka.start);
+  assert.equal(babka.image, 'https://x.org/wp-content/uploads/2026/12/cteen-babka-bake-banner-jan17.jpg');
+  assert.equal(babka.smallImage, 'https://x.org/wp-content/uploads/2026/12/cteen-babka-bake-banner-jan17-1024x384.jpg');
+  assert.equal(babka.url, 'https://x.org/featured/cteen-babka-bake/');
+  assert.equal(babka.register, true);
+  assert.deepEqual(F.calendarFlyers(null, '20261222T130000', 45, 8), []);
+  assert.equal(F.calendarFlyers(feed, '20261222T130000', 45, 1).length, 1);
+});
