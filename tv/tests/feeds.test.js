@@ -94,7 +94,7 @@ test('Hebrew date uses the site spellings', () => {
 // Shaped like Hebcal's /hebcal JSON
 const HEBCAL = [
   { title: 'Candle lighting: 4:40pm', date: '2026-11-13T16:40:00-08:00', category: 'candles' },
-  { title: 'Parashat Toldot', date: '2026-11-14', category: 'parashat' },
+  { title: 'Parashat Toldot', date: '2026-11-14', category: 'parashat', hebrew: 'פָּרָשַׁת תּוֹלְדוֹת' },
   { title: 'Havdalah: 5:39pm', date: '2026-11-14T17:39:00-08:00', category: 'havdalah' },
   { title: 'Chanukah: 1 Candle', date: '2026-12-04T16:31:00-08:00', category: 'holiday', subcat: 'major' },
   { title: 'Candle lighting: 4:31pm', date: '2026-12-04T16:31:00-08:00', category: 'candles' },
@@ -192,4 +192,43 @@ test('descriptions drop a repeated title and keep paragraphs apart', () => {
   const [e] = F.parseICal('BEGIN:VEVENT\nSUMMARY:Latke Wars\nDTSTART:20261122T170000\n' +
     'DESCRIPTION:Latke Wars: The CTeen Pre-Chanukah Cook-Off\\n \\n Grab an apron\\n \\n Bring friends!\nEND:VEVENT');
   assert.equal(e.description, 'Grab an apron. Bring friends!');
+});
+
+test('gives the parsha in Hebrew, without vowel points', () => {
+  const p = F.holyDays(HEBCAL);
+  assert.equal(p[0].hebrew, 'פרשת תולדות');
+  assert.equal(p[2].hebrew, '');
+});
+
+test('counts the days to a date', () => {
+  assert.equal(F.countdown('20261222', '20261222'), 'Today');
+  assert.equal(F.countdown('20261223', '20261222'), 'Tomorrow');
+  assert.equal(F.countdown('20261225', '20261222'), 'In 3 days');
+  assert.equal(F.countdown('20270101', '20261222'), 'In 10 days');
+});
+
+test('writes the Hebrew date in English and Hebrew', () => {
+  const d = F.hebrewDates({ hd: 12, hm: 'Tevet', hy: 5787, hebrew: 'י״ב בְּטֵבֵת תשפ״ז', heDateParts: { d: 'י״ב', m: 'טבת', y: 'תשפ״ז' } });
+  assert.equal(d.en, '12th of Tevet, 5787');
+  assert.equal(d.he, 'י״ב טבת תשפ״ז');
+  assert.equal(F.hebrewDates({ hd: 1, hm: "Sh'vat", hy: 5787 }).en, '1st of Shevat, 5787');
+  assert.equal(F.hebrewDates({ hd: 22, hm: 'Kislev', hy: 5787 }).en, '22nd of Kislev, 5787');
+  assert.equal(F.hebrewDates({ hd: 13, hm: 'Adar II', hy: 5787 }).en, '13th of Adar II, 5787');
+  assert.equal(F.hebrewDates(null), null);
+});
+
+test('marks the zmanim already passed and the next one', () => {
+  const times = {
+    alotHaShachar: '2026-12-22T05:57:00-08:00', sunrise: '2026-12-22T07:21:00-08:00',
+    sofZmanShmaBaalHatanya: '2026-12-22T09:42:00-08:00', sofZmanTfilaBaalHatanya: '2026-12-22T10:31:00-08:00',
+    chatzot: '2026-12-22T12:08:00-08:00', minchaGedolaBaalHatanya: '2026-12-22T12:32:00-08:00',
+    sunset: '2026-12-22T16:54:00-08:00', tzeit85deg: '2026-12-22T17:33:00-08:00'
+  };
+  const tiles = F.zmanimTiles(times, new Date('2026-12-22T13:25:00-08:00'));
+  assert.equal(tiles.length, 8);
+  assert.deepEqual(tiles.map((t) => t.state), ['past', 'past', 'past', 'past', 'past', 'past', 'next', 'later']);
+  assert.equal(tiles[6].en, 'Sunset');
+  // After nightfall nothing is next
+  assert.ok(F.zmanimTiles(times, new Date('2026-12-22T20:00:00-08:00')).every((t) => t.state === 'past'));
+  assert.deepEqual(F.zmanimTiles(null, new Date()), []);
 });
