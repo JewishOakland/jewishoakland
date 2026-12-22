@@ -187,6 +187,33 @@
     return text + ' · ' + formatTime(e.start) + (e.end > e.start ? ' – ' + formatTime(e.end) : '');
   }
 
+  /* ---------- the site's own calendar feed: featured events and their flyers ---------- */
+
+  // '2027-01-13 19:00:00' (Oakland time) as a stamp
+  function stampFromSql(s) {
+    return s ? s.slice(0, 4) + s.slice(5, 7) + s.slice(8, 10) + 'T' + (s.slice(11, 13) || '00') + (s.slice(14, 16) || '00') + (s.slice(17, 19) || '00') : null;
+  }
+
+  // Events the office marked as featured on /wp-json/chabad/v1/calendar that have a flyer, from now to `days` ahead,
+  // first date of each, soonest first. The flyer is the full-size picture, with the feed's smaller copy as a fallback.
+  function calendarFlyers(feed, now, days, max) {
+    var until = addDays(dayOf(now), days) + 'T000000', seen = {};
+    return ((feed && feed.events) || []).map(function (e) {
+      var start = stampFromSql(e.start), end = stampFromSql(e.end) || start;
+      return {
+        type: 'flyer', title: String(e.title || '').trim(), start: start, end: end < start ? start : end,
+        allDay: start && start.slice(9) === '000000', location: e.where || '', description: e.note || '',
+        image: e.image ? String(e.image).replace(/-\d+x\d+(\.\w+)$/, '$1') : '', smallImage: e.image || '',
+        url: e.post || e.info || '', register: !!e.reg, featured: !!e.featured
+      };
+    }).filter(function (e) {
+      if (!e.featured || !e.image || !e.start || seen[e.title]) return false;
+      if ((e.end > e.start ? e.end : e.start) < now || e.start >= until) return false;
+      seen[e.title] = true;
+      return true;
+    }).sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; }).slice(0, max);
+  }
+
   /* ---------- Hebcal: Shabbat and Yom Tov ---------- */
 
   function parshaName(title) { return title.replace(/^Parashat /, 'Parshat '); }
@@ -387,6 +414,7 @@
     countdown: countdown,
     zmanimTiles: zmanimTiles,
     parseICal: parseICal,
+    calendarFlyers: calendarFlyers,
     upcoming: upcoming,
     groupByDay: groupByDay,
     featured: featured,
