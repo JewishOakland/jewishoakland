@@ -207,18 +207,60 @@
       }
     });
     out.forEach(function (w) {
-      var from = stampOf(w.start, tz).slice(0, 8), to = w.day, parsha = null, holiday = null;
+      var from = stampOf(w.start, tz).slice(0, 8), to = w.day, parsha = null, holiday = null, he = {};
       list.forEach(function (it) {
         var d = it.date.slice(0, 10).replace(/-/g, '');
         if (d < from || d > to) return;
-        if (it.category === 'parashat' && !parsha) parsha = parshaName(it.title);
-        if (it.category === 'holiday' && it.subcat === 'major' && !/Candles?$/.test(it.title) && !holiday) holiday = it.title;
+        if (it.category === 'parashat' && !parsha) { parsha = parshaName(it.title); he.parsha = it.hebrew; }
+        if (it.category === 'holiday' && it.subcat === 'major' && !/Candles?$/.test(it.title) && !holiday) { holiday = it.title; he.holiday = it.hebrew; }
       });
       w.name = parsha || holiday || 'Shabbat';
       w.holiday = holiday;
+      w.hebrew = stripNikud((parsha ? he.parsha : he.holiday) || '');
       delete w.names;
     });
     return out;
+  }
+
+  // Hebcal's Hebrew comes with vowel points; signs read better without them
+  function stripNikud(s) { return String(s || '').replace(/[֑-ׇ]/g, ''); }
+
+  // 'Today', 'Tomorrow', 'In 3 days'
+  function countdown(day, today) {
+    var n = Math.round((utcOfDay(day) - utcOfDay(today)) / 864e5);
+    return n <= 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'In ' + n + ' days';
+  }
+
+  // Hebcal's converter answer as '12th of Tevet, 5787' and 'י״ב טבת תשפ״ז'
+  function hebrewDates(c) {
+    if (!c || !c.hd) return null;
+    var n = c.hd, th = n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+    var p = c.heDateParts || {};
+    return {
+      en: n + th + ' of ' + c.hm.replace(/^Sh'vat$/, 'Shevat').replace(/^Iyyar$/, 'Iyar') + ', ' + c.hy,
+      he: p.d ? [p.d, p.m, p.y].map(stripNikud).join(' ') : stripNikud(c.hebrew)
+    };
+  }
+
+  // The zmanim row: each time marked past, next (the coming one) or later
+  var ZMANIM = [
+    { key: 'alotHaShachar', he: 'עלות השחר', en: 'Dawn' },
+    { key: 'sunrise', he: 'הנץ החמה', en: 'Sunrise' },
+    { key: 'sofZmanShmaBaalHatanya', he: 'סוף זמן ק״ש', en: 'Latest Shema' },
+    { key: 'sofZmanTfilaBaalHatanya', he: 'סוף זמן תפילה', en: 'Latest Tefillah' },
+    { key: 'chatzot', he: 'חצות', en: 'Midday' },
+    { key: 'minchaGedolaBaalHatanya', he: 'מנחה גדולה', en: 'Earliest Mincha' },
+    { key: 'sunset', he: 'שקיעה', en: 'Sunset' },
+    { key: 'tzeit85deg', he: 'צאת הכוכבים', en: 'Nightfall' }
+  ];
+  function zmanimTiles(times, date) {
+    var found = false;
+    return ZMANIM.filter(function (z) { return times && times[z.key]; }).map(function (z) {
+      var at = new Date(times[z.key]), state = 'later';
+      if (at <= date) state = 'past';
+      else if (!found) { state = 'next'; found = true; }
+      return { he: z.he, en: z.en, at: at, state: state };
+    });
   }
 
   // The Shabbat or Yom Tov happening now, or else the next one
@@ -340,6 +382,10 @@
     multiDay: multiDay,
     whenText: whenText,
     hebrewDate: hebrewDate,
+    hebrewDates: hebrewDates,
+    stripNikud: stripNikud,
+    countdown: countdown,
+    zmanimTiles: zmanimTiles,
     parseICal: parseICal,
     upcoming: upcoming,
     groupByDay: groupByDay,
