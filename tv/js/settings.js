@@ -37,6 +37,7 @@ window.TV_SETTINGS = {
   studyFeed: '/wp-json/chabad-tv/v1/study',   // today's Chitas and Rambam (from chabad.org, through the site)
   calendarFeed: '/wp-json/chabad/v1/calendar', // the site's calendar, with the flyers of featured events
   hayomYomFeed: '/tv/data/hayomyom.json',  // Hayom Yom for every day of the year (see README.md)
+  weather: true,                           // the current weather beside the clock, from Open-Meteo (free, no account)
   kiddushPage: 'https://www.jewishoakland.org/shul/kiddush-sponsorship/',
   kiddushShort: 'jewishoakland.org/shul/kiddush-sponsorship', // printed under the QR code
   slidesPage: 'tv-slides',                 // slug of the WordPress page whose pictures and videos are the slides; '' to turn off
