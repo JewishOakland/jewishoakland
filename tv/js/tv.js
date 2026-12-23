@@ -339,7 +339,6 @@
     clearTimeout(timer);
     showing++;
     $('spot').classList.add('away');
-    $('home').classList.remove('away');
     setTimeout(function () {
       if (inSpot || !current) return;
       stopMedia(current);
@@ -359,7 +358,6 @@
     inSpot = true;
     failures = 0;
     spotLeft = S.slidesPerTurn;
-    $('home').classList.add('away');
     $('spot').classList.remove('away');
     nextSlide();
   }
@@ -470,7 +468,7 @@
 
   function eventHtml(e, pic) {
     var when = F.whenText(e, today());
-    var scan = e.url ? '<div class="scan">' + qr(e.url, pic ? 3 : 5) + '<div><b>Scan for details</b>and to register</div></div>' : '';
+    var scan = e.url ? '<div class="scan">' + qr(e.url, pic ? 4 : 7) + '<div><b>Scan for details</b>and to register</div></div>' : '';
     var where = e.location ? (/3014 Lakeshore/i.test(e.location) ? 'At the Chabad Center, 3014 Lakeshore Ave' : e.location) : '';
     return (pic ? '<div class="pic"><div class="blur" style="' + bg(e.image) + '"></div><img src="' + esc(e.image) + '" alt=""></div>' : '') +
       '<div class="info"><div class="kicker">' + (e.start <= nowStamp() ? 'Happening now' : 'Coming up') + '</div><h1>' + esc(e.title) + '</h1><div class="when">' + esc(when) + '</div>' +
@@ -479,15 +477,15 @@
       (pic ? scan : '') + '</div>' + (pic ? '' : '<div class="side">' + scan + '</div>');
   }
 
-  // A flyer on the left, and beside it the date, how soon, and a QR code to the event's page
+  // The flyer filling the screen, and a bar below it: the event's name, its date and how soon, and a QR code
   function flyerHtml(e, src) {
     var day = today(), d = F.dayOf(e.start) < day ? day : F.dayOf(e.start), live = e.start <= nowStamp();
     var date = F.multiDay(e) ? F.shortDay(F.dayOf(e.start)) + ' – ' + F.shortDay(F.dayOf(e.end)) : dateOf(d, { weekday: 'long', month: 'long', day: 'numeric' });
     return '<div class="flyer-pic"><div class="blur" style="' + bg(src) + '"></div><img src="' + esc(src) + '" alt=""></div>' +
-      '<div class="flyer-side"><div class="kicker">' + (live ? 'Happening now' : 'Coming up') + '</div>' +
-      '<div class="f-date">' + esc(date) + '</div>' + (e.allDay ? '' : '<div class="f-time">' + esc(F.formatTime(e.start)) + '</div>') +
-      (live ? '' : '<span class="pill' + (d === day ? ' today' : '') + '">' + esc(F.countdown(d, day)) + '</span>') +
-      (e.url ? '<div class="f-qr">' + qr(e.url, 3) + '<p>' + (e.register ? 'Scan to register' : 'Scan for details') + '</p></div>' : '') + '</div>';
+      '<div class="flyer-bar"><div><div class="kicker">' + (live ? 'Happening now' : 'Coming up') + '</div><div class="f-title">' + esc(e.title) + '</div></div>' +
+      '<div class="f-when"><div class="f-date">' + esc(date) + '</div>' + (e.allDay ? '' : '<div class="f-time">' + esc(F.formatTime(e.start)) + '</div>') +
+      (live ? '' : '<span class="pill' + (d === day ? ' today' : '') + '">' + esc(F.countdown(d, day)) + '</span>') + '</div>' +
+      (e.url ? '<div class="f-qr">' + qr(e.url, 4) + '<p>' + (e.register ? 'Scan to register' : 'Scan for details') + '</p></div>' : '') + '</div>';
   }
 
   function kiddushSlideHtml() {
@@ -498,7 +496,7 @@
         return '<div class="week"><div class="d">' + esc(shortDate(w.day)) + '</div><div class="who">' + esc(w.name) + ' · ' +
           (w.sponsors.length ? sponsorText(w.sponsors) : '<span class="open">Open for sponsorship</span>') + '</div></div>';
       }).join('') + '</div></div>' +
-      '<div class="side">' + qr(S.kiddushPage, 5) + '<p>Scan to sponsor</p><small>' + esc(S.kiddushShort) + '</small></div>';
+      '<div class="side">' + qr(S.kiddushPage, 8) + '<p>Scan to sponsor</p><small>' + esc(S.kiddushShort) + '</small></div>';
   }
 
   // Build the slide off screen, wait until it can show, then fade it in over the last one
