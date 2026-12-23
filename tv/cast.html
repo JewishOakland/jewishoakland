@@ -15,79 +15,125 @@
   main { width: 100%; max-width: 440px; text-align: center; }
   h1 { margin: 0 0 6px; font: 600 32px/1.1 Georgia, serif; color: var(--gold-hi); }
   p { margin: 0 0 14px; color: var(--muted); }
-  .cast { margin: 26px auto 18px; width: 168px; height: 168px; border-radius: 50%; border: 1px solid var(--line);
-    background: linear-gradient(180deg, rgba(224, 154, 98, .22), rgba(217, 173, 98, .06)); display: flex; align-items: center; justify-content: center; }
-  google-cast-launcher { display: block; width: 84px; height: 84px; cursor: pointer; --connected-color: #f3d79c; --disconnected-color: #d9ad62; }
+  button { font: inherit; cursor: pointer; }
+  #show { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    margin: 26px auto 18px; width: 190px; height: 190px; border-radius: 50%; border: 1px solid var(--gold);
+    background: linear-gradient(180deg, rgba(224, 154, 98, .3), rgba(217, 173, 98, .08)); color: var(--gold-hi); font-weight: 600; font-size: 18px; }
+  #show:active { transform: scale(.97); }
+  #show:disabled { opacity: .45; cursor: default; }
+  #show svg { width: 64px; height: 64px; }
   #status { min-height: 1.5em; color: var(--ink); font-weight: 600; }
-  button { margin-top: 14px; padding: 12px 22px; border: 1px solid var(--gold); border-radius: 999px; background: transparent;
-    color: var(--gold-hi); font: 600 16px/1 inherit; cursor: pointer; }
+  #reload { margin-top: 14px; padding: 12px 22px; border: 1px solid var(--gold); border-radius: 999px; background: transparent; color: var(--gold-hi); font-weight: 600; }
   .note { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; }
   .warn { color: #f0b37e; }
+  #check { margin-top: 10px; font-size: 13px; color: #8c7a64; }
 </style>
 </head>
 <body>
 <main>
   <h1>Show on the TV</h1>
   <p>Tap the button, then choose the TV in the main room.</p>
-  <div class="cast"><google-cast-launcher id="launcher"></google-cast-launcher></div>
+  <button id="show" type="button" disabled>
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z"/></svg>
+    Show on the TV
+  </button>
   <div id="status"></div>
   <button id="reload" type="button" hidden>Reload the screen</button>
   <p class="note">The screen stays on the TV after you close this page. Tap again after the TV has been turned off.<br>
     Works in Chrome on an Android phone or a computer, on the same Wi-Fi as the TV. iPhones can't do this.</p>
+  <div id="check"></div>
 </main>
 
-<script src="js/settings.js?v=20261222f"></script>
+<script src="js/settings.js?v=20261223b"></script>
 <script>
   // Opens the TV screen on a TV with Chromecast built in, through the free DashCast receiver app (settings.dashCast):
   // start DashCast on the TV, then send it the screen's address. DashCast shows the page in a frame and keeps running
   // after this page is closed. Opening this page again while the screen is on the TV reconnects to it.
   var D = window.TV_SETTINGS.dashCast;
   var screenUrl = new URL('./?cast=1', location.href).href;
-  var statusLine = document.getElementById('status'), reloadButton = document.getElementById('reload');
+  var showButton = document.getElementById('show'), reloadButton = document.getElementById('reload');
+  var statusLine = document.getElementById('status'), checkLine = document.getElementById('check');
+  var context = null;
   function say(text, warn) { statusLine.textContent = text; statusLine.className = warn ? 'warn' : ''; }
 
-  if (!/Chrome\//.test(navigator.userAgent) || /CriOS/.test(navigator.userAgent)) {
-    say('Open this page in Chrome on an Android phone or a computer.', true);
-  }
+  var ua = navigator.userAgent;
+  if (/CriOS|iPhone|iPad/.test(ua)) say('iPhones and iPads can’t cast this. Use Chrome on an Android phone or a computer.', true);
+  else if (!/Chrome\//.test(ua) || /Edg\/|OPR\/|SamsungBrowser/.test(ua)) say('Open this page in Google Chrome.', true);
+
+  // If Google's Cast library hasn't loaded after a while, Chrome can't cast from here
+  var loadTimer = setTimeout(function () {
+    if (!context) {
+      if (!statusLine.textContent) say('Casting isn’t available in this browser. Open this page in Google Chrome on an Android phone or a computer.', true);
+      checkLine.textContent = 'Cast library: not available';
+    }
+  }, 8000);
 
   function sendScreen(session) {
     var reloadMs = Math.round((D.reloadHours || 0) * 3600000);
     return session.sendMessage(D.namespace, { url: screenUrl, force: false, reload: reloadMs > 0, reload_time: reloadMs })
-      .then(function () { say('Showing on the TV. You can close this page.'); },
+      .then(function () { say('Showing on the TV. You can close this page.'); reloadButton.hidden = false; },
         function () { say('The TV didn’t answer. Tap the button and try again.', true); });
   }
 
+  var reasons = {
+    cancel: '',
+    receiver_unavailable: 'The TV isn’t answering. Is it on, and on the same Wi-Fi as this phone?',
+    timeout: 'The TV took too long to answer. Try again.',
+    session_error: 'The TV couldn’t open the screen app. Try again in a moment.',
+    channel_error: 'Lost the connection to the TV. Try again.',
+    extension_missing: 'Chrome can’t cast from here. Update Chrome and try again.',
+    api_not_initialized: 'Still getting ready. Try again in a few seconds.'
+  };
+
+  showButton.onclick = function () {
+    if (!context) return;
+    say('Choose the TV…');
+    context.requestSession().then(function () {
+      // the screen's address is sent when the session starts (below)
+    }, function (code) {
+      var text = reasons[code] !== undefined ? reasons[code] : 'Couldn’t reach the TV (' + code + '). Try again.';
+      say(text, !!text);
+    });
+  };
+
+  reloadButton.onclick = function () {
+    var session = context && context.getCurrentSession();
+    if (session) sendScreen(session);
+    else say('Not connected to the TV. Tap the big button first.', true);
+  };
+
   window.__onGCastApiAvailable = function (available) {
-    if (!available) return;
-    var context = cast.framework.CastContext.getInstance();
+    clearTimeout(loadTimer);
+    if (!available) {
+      if (!statusLine.textContent) say('Casting isn’t available in this browser. Open this page in Google Chrome on an Android phone or a computer.', true);
+      checkLine.textContent = 'Cast library: loaded, casting unavailable';
+      return;
+    }
+    context = cast.framework.CastContext.getInstance();
     context.setOptions({
       receiverApplicationId: D.appId,
       // Reopening this page on the same phone or computer rejoins the TV that is already showing the screen
       autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
     });
-    context.addEventListener(cast.framework.CastContextEventType.CAST_STATE_CHANGED, function (e) {
-      var S = cast.framework.CastState;
-      if (e.castState === S.NO_DEVICES_AVAILABLE) say('No TV found. Check that this phone is on the center’s Wi-Fi.', true);
-      else if (e.castState === S.CONNECTING) say('Opening on the TV…');
-      else if (e.castState === S.NOT_CONNECTED) { say(''); reloadButton.hidden = true; }
-    });
+    showButton.disabled = false;
+    var S = cast.framework.CastState;
+    function showState(state) {
+      checkLine.textContent = 'Cast: ' + ({ NO_DEVICES_AVAILABLE: 'no TV found yet', NOT_CONNECTED: 'TV found', CONNECTING: 'connecting', CONNECTED: 'connected' }[state] || state);
+      if (state === S.NO_DEVICES_AVAILABLE && !statusLine.textContent) say('Looking for the TV… If it doesn’t appear, check that this phone is on the center’s Wi-Fi and the TV is on.');
+      if (state === S.NOT_CONNECTED) { if (/Looking for the TV/.test(statusLine.textContent)) say(''); reloadButton.hidden = true; }
+    }
+    showState(context.getCastState());
+    context.addEventListener(cast.framework.CastContextEventType.CAST_STATE_CHANGED, function (e) { showState(e.castState); });
     context.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, function (e) {
-      var S = cast.framework.SessionState;
-      if (e.sessionState === S.SESSION_STARTED) {
-        sendScreen(e.session);
-        reloadButton.hidden = false;
-      } else if (e.sessionState === S.SESSION_RESUMED) {
+      var SS = cast.framework.SessionState;
+      if (e.sessionState === SS.SESSION_STARTING) say('Opening on the TV…');
+      else if (e.sessionState === SS.SESSION_STARTED) sendScreen(e.session);
+      else if (e.sessionState === SS.SESSION_RESUMED) {
         // Already on the TV: leave it as it is rather than reload it, but offer a reload
         say('The screen is already on the TV.');
         reloadButton.hidden = false;
-      } else if (e.sessionState === S.SESSION_START_FAILED) {
-        say('Couldn’t open on the TV. Is the TV on? Try again.', true);
-      }
+      } else if (e.sessionState === SS.SESSION_START_FAILED) say('Couldn’t open on the TV. Is the TV on? Try again.', true);
     });
-    reloadButton.onclick = function () {
-      var session = context.getCurrentSession();
-      if (session) sendScreen(session);
-    };
   };
 </script>
 <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
