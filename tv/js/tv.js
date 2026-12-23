@@ -120,7 +120,10 @@
         })
         : Promise.resolve([]),
       get('study', siteUrl(S.studyFeed), true),
-      get('calendar', siteUrl(S.calendarFeed), true, function (j) { return { events: (j && j.events || []).filter(function (e) { return e.featured; }) }; })
+      get('calendar', siteUrl(S.calendarFeed), true, function (j) { return { events: (j && j.events || []).filter(function (e) { return e.featured; }) }; }),
+      S.weather
+        ? get('weather', 'https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&temperature_unit=fahrenheit' + place, true, F.weather)
+        : Promise.resolve(null)
     ]).then(function (r) {
       data.events = r[0] || [];
       data.board = r[1] || {};
@@ -128,6 +131,7 @@
       data.pageSlides = r[3] || [];
       data.study = r[4];
       data.calendar = r[5];
+      renderWeather(r[6]);
       renderShabbat();
       renderStudy();
       buildPages();
@@ -248,6 +252,34 @@
       return '<div class="zman ' + z.state + '"><div class="he" dir="rtl" lang="he">' + esc(z.he) + '</div><div class="en">' + esc(z.en) +
         '</div><div class="t">' + timeHtml(z.at) + '</div></div>';
     }).join('');
+  }
+
+  /* ---------- the weather, between the clock and the dates ---------- */
+
+  // Line drawings in the screen's gold, on a 48 × 48 grid
+  var SUN = '<circle cx="24" cy="24" r="8"/><path d="M24 6v5M24 37v5M6 24h5M37 24h5M11.3 11.3l3.5 3.5M33.2 33.2l3.5 3.5M11.3 36.7l3.5-3.5M33.2 14.8l3.5-3.5"/>';
+  var MOON = '<path d="M36 30.5A14 14 0 1 1 21.5 12a11 11 0 0 0 14.5 18.5z"/>';
+  var CLOUD = '<path d="M14 38h21a8 8 0 0 0 .8-15.96A11 11 0 0 0 14.6 21.2 8.4 8.4 0 0 0 14 38z"/>';
+  var HIGH_CLOUD = '<path d="M14 31h21a7.5 7.5 0 0 0 .8-14.96A10.5 10.5 0 0 0 14.6 14.8 8.1 8.1 0 0 0 14 31z"/>';
+  var WEATHER_ICONS = {
+    sun: SUN,
+    moon: MOON,
+    cloud: CLOUD,
+    partly: '<circle cx="17" cy="17" r="6"/><path d="M17 4v3.5M4 17h3.5M7.8 7.8l2.5 2.5M26.2 7.8l-2.5 2.5M7.8 26.2l2.5-2.5"/>' +
+      '<path class="fill" d="M18 40h18a7 7 0 0 0 .7-13.96A9.5 9.5 0 0 0 18.5 25.3 7.4 7.4 0 0 0 18 40z"/>',
+    'partly-night': '<path d="M27 18.5A10 10 0 1 1 15.5 6a8 8 0 0 0 11.5 12.5z"/>' +
+      '<path class="fill" d="M18 40h18a7 7 0 0 0 .7-13.96A9.5 9.5 0 0 0 18.5 25.3 7.4 7.4 0 0 0 18 40z"/>',
+    fog: '<path d="M8 18h32M6 25h36M10 32h28M14 39h20"/>',
+    rain: HIGH_CLOUD + '<path d="M17 36l-2 6M25 36l-2 6M33 36l-2 6"/>',
+    snow: HIGH_CLOUD + '<path d="M16 37v.1M24 40v.1M32 37v.1M20 44v.1M28 44v.1" stroke-width="3.5"/>',
+    storm: HIGH_CLOUD + '<path d="M26 32l-5 7h6l-4 7"/>'
+  };
+
+  function renderWeather(w) {
+    var box = $('weather');
+    if (!w || !WEATHER_ICONS[w.icon]) { box.innerHTML = ''; return; }
+    box.title = w.text;
+    box.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true">' + WEATHER_ICONS[w.icon] + '</svg><span>' + w.temp + '°</span>';
   }
 
   function renderStudy() {
