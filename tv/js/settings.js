@@ -16,8 +16,7 @@ window.TV_SETTINGS = {
   org: {
     name: 'Chabad Jewish Center of Oakland',
     web: 'jewishoakland.org',
-    mark: 'https://www.jewishoakland.org/wp-content/uploads/2026/12/tv-chabad-oakland-logo-gold.png',  // the Chabad Oakland logo, on top
-    logo: 'https://www.jewishoakland.org/wp-content/uploads/2026/12/tv-logo-building.png'              // the building, beside the name
+    mark: 'https://www.jewishoakland.org/wp-content/uploads/2026/12/tv-chabad-oakland-logo-gold.png'  // the Chabad Oakland logo, above the name
   },
   sparks: 40,                              // gold sparks drifting up behind the screen; 0 for none (they always stop on Shabbat)
   castSparks: 16,                          // fewer on a TV with Chromecast built in, which has less power
