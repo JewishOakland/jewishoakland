@@ -94,7 +94,7 @@ test('Hebrew date uses the site spellings', () => {
 // Shaped like Hebcal's /hebcal JSON
 const HEBCAL = [
   { title: 'Candle lighting: 4:40pm', date: '2026-11-13T16:40:00-08:00', category: 'candles' },
-  { title: 'Parashat Toldot', date: '2026-11-14', category: 'parashat', hebrew: 'פָּרָשַׁת תּוֹלְדוֹת' },
+  { title: 'Parashat Toldot', date: '2026-11-14', category: 'parashat', hebrew: 'פָּרָשַׁת תּוֹלְדוֹת' },
   { title: 'Havdalah: 5:39pm', date: '2026-11-14T17:39:00-08:00', category: 'havdalah' },
   { title: 'Chanukah: 1 Candle', date: '2026-12-04T16:31:00-08:00', category: 'holiday', subcat: 'major' },
   { title: 'Candle lighting: 4:31pm', date: '2026-12-04T16:31:00-08:00', category: 'candles' },
@@ -208,13 +208,22 @@ test('counts the days to a date', () => {
 });
 
 test('writes the Hebrew date in English and Hebrew', () => {
-  const d = F.hebrewDates({ hd: 12, hm: 'Tevet', hy: 5787, hebrew: 'י״ב בְּטֵבֵת תשפ״ז', heDateParts: { d: 'י״ב', m: 'טבת', y: 'תשפ״ז' } });
+  const d = F.hebrewDates({ hd: 12, hm: 'Tevet', hy: 5787, hebrew: 'י״ב בְּטֵבֵת תשפ״ז', heDateParts: { d: 'י״ב', m: 'טבת', y: 'תשפ״ז' } });
   assert.equal(d.en, '12th of Tevet, 5787');
   assert.equal(d.he, 'י״ב טבת תשפ״ז');
   assert.equal(F.hebrewDates({ hd: 1, hm: "Sh'vat", hy: 5787 }).en, '1st of Shevat, 5787');
   assert.equal(F.hebrewDates({ hd: 22, hm: 'Kislev', hy: 5787 }).en, '22nd of Kislev, 5787');
   assert.equal(F.hebrewDates({ hd: 13, hm: 'Adar II', hy: 5787 }).en, '13th of Adar II, 5787');
   assert.equal(F.hebrewDates(null), null);
+});
+
+test('finds the day\'s Hayom Yom', () => {
+  const table = { 'Tevet 12': { text: ' In 5648 (1887)… \n', source: 'Hayom Yom · Courtesy of Chabad.org' }, 'Adar II 14': { text: 'Purim' } };
+  assert.deepEqual(F.hayomYom(table, { hm: 'Tevet', hd: 12 }), { text: 'In 5648 (1887)…', source: 'Hayom Yom · Courtesy of Chabad.org' });
+  assert.equal(F.hayomYom(table, { hm: 'Adar', hd: 14 }).text, 'Purim');      // a year with one Adar
+  assert.equal(F.hayomYom(table, { hm: 'Adar II', hd: 14 }).text, 'Purim');
+  assert.equal(F.hayomYom(table, { hm: 'Cheshvan', hd: 30 }), null);         // a day the table doesn't have
+  assert.equal(F.hayomYom(null, { hm: 'Tevet', hd: 12 }), null);
 });
 
 test('marks the zmanim already passed and the next one', () => {

@@ -13,7 +13,7 @@ The look follows a gold and copper palette on deep brown, with small gold sparks
 | This Shabbat | Parsha in English and Hebrew, Kabbalat Shabbat and Shabbat Services times, candle lighting (with "in 3 days") and Shabbat ends | Hebcal (18 minutes, 8.5°) and the events calendar |
 | Zmanim | Dawn, sunrise, latest Shema and Tefillah (Alter Rebbe), midday, earliest Mincha, sunset, nightfall. Times already past are dimmed; the next one is lit | Hebcal, for 3014 Lakeshore Ave |
 | Today's Study | Chumash, Tehillim, Tanya, Rambam (3 and 1 chapters) and Sefer HaMitzvot | chabad.org's Daily Study, through the site (see below) |
-| Upcoming Events / Kiddush | A card that turns its page every 10 seconds: the next two weeks of events (four at a time, with "Today", "Tomorrow" or "In 5 days"), then this week's Kiddush sponsor or "Open for sponsorship" with a QR code | The CiviCRM events calendar and the Kiddush board |
+| Upcoming Events / Hayom Yom / Kiddush | A card that turns its page every 10 seconds: the next two weeks of events (four at a time, with "Today", "Tomorrow" or "In 5 days"), then today's Hayom Yom (30 seconds or more; very long entries scroll slowly), then this week's Kiddush sponsor or "Open for sponsorship" with a QR code | The CiviCRM events calendar, `data/hayomyom.json` and the Kiddush board |
 | Slides | Every 40 seconds two slides take over the whole screen: the flyers of upcoming events, each with its date, "In 5 days" and a QR code to register, plus any extra pictures or videos | Featured events with a picture on the site's calendar; the **TV Slides** page in WordPress |
 | Bottom line | Location, address and phone, and the daily Shacharis | `footer` in `js/settings.js` |
 
@@ -30,6 +30,8 @@ The events calendar only shares its data with pages on jewishoakland.org, so the
 It doesn't interfere with WordPress. The page is marked `noindex` so search engines leave it alone. The folder's `.htaccess` needs `DirectoryIndex index.html`, because the site's main `.htaccess` only looks for `index.php`.
 
 Today's Study comes from chabad.org, which browsers can't read from another site. Copy `server/tv-daily-study.php` to `wp-content/mu-plugins/`; it answers at `/wp-json/chabad-tv/v1/study`, checks chabad.org at most once an hour, and keeps the last good answer.
+
+Hayom Yom comes from `data/hayomyom.json`: the text for every day of the year, keyed by Hebrew date ("Tevet 12", "Adar II 14"), with Chabad.org's credit. It was copied from [netzih/chabad-display](https://github.com/netzih/chabad-display/blob/main/data/hayomyom.json), which has no licence of its own; the text is Hayom Yom as published by Chabad.org. The file is kept on the site rather than in this repository because of its size; to put it back, run `curl -o tv/data/hayomyom.json https://raw.githubusercontent.com/netzih/chabad-display/main/data/hayomyom.json` and upload it to `/tv/data/`. The day changes at sunset, with the Hebrew date. In a year with one Adar, the Adar II entries are used.
 
 Cloudflare keeps copies of the `.js`, `.css` and image files for up to 4 hours. After changing one, raise the `?v=` number after its name in `index.html` so the TV fetches the new copy.
 

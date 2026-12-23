@@ -36,6 +36,7 @@ window.TV_SETTINGS = {
   kiddushBoard: '/wp-json/kiddush/v1/board',
   studyFeed: '/wp-json/chabad-tv/v1/study',   // today's Chitas and Rambam (from chabad.org, through the site)
   calendarFeed: '/wp-json/chabad/v1/calendar', // the site's calendar, with the flyers of featured events
+  hayomYomFeed: '/tv/data/hayomyom.json',  // Hayom Yom for every day of the year (see README.md)
   kiddushPage: 'https://www.jewishoakland.org/shul/kiddush-sponsorship/',
   kiddushShort: 'jewishoakland.org/shul/kiddush-sponsorship', // printed under the QR code
   slidesPage: 'tv-slides',                 // slug of the WordPress page whose pictures and videos are the slides; '' to turn off
@@ -54,6 +55,7 @@ window.TV_SETTINGS = {
   // plus anything on the TV Slides page and in `slides` below.
   homeSeconds: 40,
   rotateSeconds: 10,                       // the events and Kiddush card turns its page this often
+  hayomYomSeconds: 30,                     // except the Hayom Yom page, which stays up longer to be read
   slidesPerTurn: 2,
 
   // Extra slides, shown after the WordPress page's slides (or on their own if there is no page).
