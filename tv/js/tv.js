@@ -47,7 +47,6 @@
   $('cap1').textContent = S.portrait.title;
   $('cap2').textContent = S.portrait.subtitle;
   $('org-mark').src = S.org.mark;
-  $('org-logo').src = S.org.logo;
   $('org-name').textContent = S.org.name;
   $('org-web').textContent = S.org.web;
   $('foot').innerHTML = S.footer.map(esc).join('<i>✦</i>');
