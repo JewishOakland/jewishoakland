@@ -9,7 +9,7 @@ window.TV_SETTINGS = {
 
   // The left side of the screen
   portrait: {
-    src: 'https://www.jewishoakland.org/wp-content/uploads/2026/12/tv-rebbe-waving.jpg', // any picture in the Media Library; it's cropped to the arch
+    src: 'https://www.jewishoakland.org/wp-content/uploads/2026/12/tv-rebbe-tallis.jpg', // any picture in the Media Library; it's cropped to the arch
     title: 'The Lubavitcher Rebbe',
     subtitle: 'Rabbi Menachem Mendel Schneerson'
   },
