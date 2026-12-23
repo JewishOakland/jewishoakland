@@ -74,18 +74,21 @@ body { font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: anti
 .cap2 { margin-top: 8px; font-size: 19px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .org { margin-top: auto; padding-top: 22px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .org-mark { height: 120px; width: auto; }
-.org-row { display: flex; align-items: center; gap: 24px; }
-.org-logo { width: 170px; height: auto; flex: none; }
+.org-text { text-align: center; }
 .org-name { font-family: var(--serif); font-weight: 600; font-size: 36px; line-height: 1.05; }
 .org-web { margin-top: 8px; font-size: 21px; letter-spacing: .08em; color: var(--copper-hi); }
 
 /* ---------- right ---------- */
 .right { position: absolute; left: 664px; top: 40px; width: 1208px; height: 950px; }
 
-.top { height: 170px; display: flex; justify-content: space-between; align-items: flex-start; }
+.top { height: 170px; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
 .clock { font-weight: 300; font-size: 168px; line-height: .86; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .clock .ampm { margin-left: 18px; font-size: 52px; font-weight: 400; letter-spacing: 0; color: var(--copper-hi); }
-.dates { text-align: right; padding-top: 6px; }
+.dates { text-align: right; padding-top: 6px; white-space: nowrap; }
+.weather { flex: 1; display: flex; flex-direction: column; align-items: center; margin-top: 18px; color: var(--gold); }
+.weather svg { width: 64px; height: 64px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.weather svg .fill { fill: var(--bg); }
+.weather span { margin-top: 4px; font-size: 40px; line-height: 1; font-weight: 300; color: var(--ink); font-variant-numeric: tabular-nums; }
 .greg { font-size: 36px; font-weight: 500; }
 .heb-en { margin-top: 6px; font-size: 30px; color: var(--muted); }
 .heb-he { margin-top: 2px; font-family: var(--hebrew); font-weight: 700; font-size: 52px; line-height: 1.15; background: linear-gradient(90deg, var(--copper-hi), var(--gold-hi)); -webkit-background-clip: text; background-clip: text; color: transparent; }

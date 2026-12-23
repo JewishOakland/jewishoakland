@@ -226,6 +226,21 @@ test('finds the day\'s Hayom Yom', () => {
   assert.equal(F.hayomYom(null, { hm: 'Tevet', hd: 12 }), null);
 });
 
+test('turns the Open-Meteo weather code into an icon', () => {
+  const at = (code, day, temp = 49.3) => F.weather({ current: { temperature_2m: temp, weather_code: code, is_day: day } });
+  assert.deepEqual(at(0, 1), { icon: 'sun', temp: 49, text: 'Clear' });
+  assert.equal(at(0, 0).icon, 'moon');
+  assert.equal(at(2, 0).icon, 'partly-night');
+  assert.equal(at(3, 1).icon, 'cloud');
+  assert.equal(at(45, 1).icon, 'fog');
+  assert.equal(at(61, 1).icon, 'rain');
+  assert.equal(at(81, 1).icon, 'rain');
+  assert.equal(at(73, 1).icon, 'snow');
+  assert.equal(at(95, 1).icon, 'storm');
+  assert.equal(at(3, 1, -0.4).temp, 0);
+  assert.equal(F.weather(null), null);
+});
+
 test('marks the zmanim already passed and the next one', () => {
   const times = {
     alotHaShachar: '2026-12-22T05:57:00-08:00', sunrise: '2026-12-22T07:21:00-08:00',

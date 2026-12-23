@@ -8,8 +8,8 @@ The look follows a gold and copper palette on deep brown, with small gold sparks
 
 | Area | What it shows | Where it comes from |
 | --- | --- | --- |
-| Left | A portrait of the Rebbe in an arched frame, then the center's logo, name and website | Two pictures in the WordPress Media Library ("TV screen: …"), set in `js/settings.js` |
-| Top | Clock, today's date, the Hebrew date in English and in Hebrew (it changes at sunset) | The TV's clock, always in Oakland time; Hebcal |
+| Left | A portrait of the Rebbe in an arched frame, then the center's logo, name and website | Pictures in the WordPress Media Library ("TV screen: …"), set in `js/settings.js` |
+| Top | Clock, a small icon with the current weather and temperature, today's date, the Hebrew date in English and in Hebrew (it changes at sunset) | The TV's clock, always in Oakland time; [Open-Meteo](https://open-meteo.com) (free, no account; set `weather: false` to hide it); Hebcal |
 | This Shabbat | Parsha in English and Hebrew, Kabbalat Shabbat and Shabbat Services times, candle lighting (with "in 3 days") and Shabbat ends | Hebcal (18 minutes, 8.5°) and the events calendar |
 | Zmanim | Dawn, sunrise, latest Shema and Tefillah (Alter Rebbe), midday, earliest Mincha, sunset, nightfall. Times already past are dimmed; the next one is lit | Hebcal, for 3014 Lakeshore Ave |
 | Today's Study | Chumash, Tehillim, Tanya, Rambam (3 and 1 chapters) and Sefer HaMitzvot | chabad.org's Daily Study, through the site (see below) |
