@@ -298,6 +298,24 @@
     return e && e.text ? { text: String(e.text).trim(), source: e.source || '' } : null;
   }
 
+  // Open-Meteo's current weather as the icon to draw and the temperature, e.g. { icon: 'partly', temp: 49, text: 'Partly cloudy' }.
+  // Codes are the WMO weather codes: 0 clear, 1-3 partly cloudy to overcast, 45/48 fog, 51-67 and 80-82 rain,
+  // 71-77 and 85-86 snow, 95-99 thunderstorms.
+  function weather(w) {
+    var c = w && w.current;
+    if (!c || c.temperature_2m == null) return null;
+    var code = c.weather_code, night = c.is_day === 0, icon, text;
+    if (code <= 1) { icon = night ? 'moon' : 'sun'; text = code ? 'Mostly clear' : 'Clear'; }
+    else if (code === 2) { icon = night ? 'partly-night' : 'partly'; text = 'Partly cloudy'; }
+    else if (code === 3) { icon = 'cloud'; text = 'Cloudy'; }
+    else if (code === 45 || code === 48) { icon = 'fog'; text = 'Fog'; }
+    else if ((code >= 71 && code <= 77) || code === 85 || code === 86) { icon = 'snow'; text = 'Snow'; }
+    else if (code >= 95) { icon = 'storm'; text = 'Thunderstorms'; }
+    else if (code >= 51 && code <= 57) { icon = 'rain'; text = 'Drizzle'; }
+    else { icon = 'rain'; text = 'Rain'; }
+    return { icon: icon, temp: Math.round(c.temperature_2m) || 0, text: text };
+  }
+
   // The Shabbat or Yom Tov happening now, or else the next one
   function currentOrNext(periods, date) {
     for (var i = 0; i < periods.length; i++) if (periods[i].end > date) return periods[i];
@@ -419,6 +437,7 @@
     hebrewDate: hebrewDate,
     hebrewDates: hebrewDates,
     hayomYom: hayomYom,
+    weather: weather,
     stripNikud: stripNikud,
     countdown: countdown,
     zmanimTiles: zmanimTiles,
