@@ -5,7 +5,7 @@
   'use strict';
 
   var S = window.TV_SETTINGS, F = window.Feeds, TZ = S.timeZone;
-  var data = { events: [], board: {}, hebcal: [], pageSlides: [], study: null, calendar: null, zmanim: null, hebDate: null };
+  var data = { events: [], board: {}, hebcal: [], pageSlides: [], study: null, calendar: null, zmanim: null, hebDate: null, hebRaw: null, hayomYom: null };
   var playlist = [], index = 0, timer = null, current = null, showing = 0, failures = 0, resting = false;
   var pages = [], page = 0, pageTimer = null, homeTimer = null, inSpot = false, spotLeft = 0;
   var startedAt = Date.now(), zmanimDay = '', hebKey = '';
@@ -155,6 +155,8 @@
     get('hebdate', 'https://www.hebcal.com/converter?cfg=json&g2h=1&gy=' + day.slice(0, 4) + '&gm=' + +day.slice(4, 6) + '&gd=' + +day.slice(6, 8) + (after ? '&gs=on' : ''), true)
       .then(function (c) {
         data.hebDate = F.hebrewDates(c);
+        data.hebRaw = c;
+        buildPages(); // Hayom Yom changes with the Hebrew date, at sunset
         $('heb-en').textContent = data.hebDate ? data.hebDate.en : F.hebrewDate(now(), TZ);
         $('heb-he').textContent = data.hebDate ? data.hebDate.he : '';
       });
@@ -302,8 +304,25 @@
     };
   }
 
+  // Hayom Yom for today's Hebrew date, from the table in settings.hayomYomFeed. Its text is longer, so its page
+  // stays up for hayomYomSeconds (longer for a long entry, up to 75 seconds); the type gets smaller if it doesn't
+  // fit, and the few entries that still don't fit scroll slowly while the page is up.
+  function hayomYomPage() {
+    var h = F.hayomYom(data.hayomYom, data.hebRaw);
+    if (!h || !data.hebDate) return null;
+    return {
+      title: 'Hayom Yom · ' + data.hebDate.en.replace(/, \d+$/, ''),
+      html: '<div class="hy"><div class="hy-text"><div class="hy-roll">' + h.text.split(/\n\s*\n/).map(function (para) { return '<p>' + esc(para) + '</p>'; }).join('') + '</div></div>' +
+        (h.source ? '<div class="hy-src">' + esc(h.source) + '</div>' : '') + '</div>',
+      seconds: Math.min(75, Math.max(S.hayomYomSeconds, Math.round(h.text.length / 18))),
+      fit: '.hy-text'
+    };
+  }
+
   function buildPages() {
     pages = eventsPages();
+    var hy = hayomYomPage();
+    if (hy) pages.push(hy);
     pages.push(kiddushPage());
     if (page >= pages.length) page = 0;
     showPage(page, true);
@@ -322,15 +341,27 @@
       setTimeout(function () { old.parentNode && old.parentNode.removeChild(old); }, instant ? 0 : 650);
     });
     body.appendChild(el);
+    if (p.fit) {
+      var box = el.querySelector(p.fit), size = 26;
+      while (box && box.scrollHeight > box.clientHeight && size > 20) box.style.fontSize = (size -= 1) + 'px';
+      var over = box ? box.scrollHeight - box.clientHeight : 0, roll = box && box.firstChild;
+      if (over > 0 && roll && !resting) {
+        // still too long: after a few seconds, scroll the rest into view, finishing just before the page turns
+        var secs = Math.max(4, (p.seconds || S.rotateSeconds) - 9);
+        roll.style.transition = 'transform ' + secs + 's linear 5s';
+        setTimeout(function () { roll.style.transform = 'translateY(-' + over + 'px)'; }, 50);
+      }
+    }
     setTimeout(function () { el.classList.add('in'); }, instant ? 0 : 400);
   }
 
   function nextPage() {
     clearTimeout(pageTimer);
-    pageTimer = setTimeout(nextPage, S.rotateSeconds * 1000);
-    if (inSpot || resting || pages.length < 2) return;
-    page = (page + 1) % pages.length;
-    showPage(page);
+    if (!inSpot && !resting && pages.length > 1) {
+      page = (page + 1) % pages.length;
+      showPage(page);
+    }
+    pageTimer = setTimeout(nextPage, ((pages[page] && pages[page].seconds) || S.rotateSeconds) * 1000);
   }
 
   /* ---------- switching between the home view and the slides ---------- */
@@ -627,4 +658,6 @@
   setInterval(function () { renderShabbat(); buildPages(); }, 5 * 60000);
   pageTimer = setTimeout(nextPage, S.rotateSeconds * 1000);
   refresh().then(function () { if (!resting) goHome(); });
+  // The Hayom Yom table is for the whole year, so it is fetched once (the page reloads each night)
+  get('hayomyom', siteUrl(S.hayomYomFeed), true).then(function (t) { data.hayomYom = t; buildPages(); });
 })();
