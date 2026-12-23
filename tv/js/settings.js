@@ -66,9 +66,10 @@ window.TV_SETTINGS = {
   secondsPerSlide: 12,
   maxVideoMinutes: 10,                     // move on after this even if a video hasn't ended
 
-  // Flyer slides: featured events up to `days` ahead, at most `max` of them. If the calendar can't be read,
-  // slides are made from the events feed instead, for one-off events (titles on the calendar at most maxRepeats times)
-  eventSlides: { days: 60, max: 8, maxRepeats: 3 },
+  // Flyer slides: every featured event up to `days` ahead (the site's calendar looks 8 months ahead), at most `max` of
+  // them. If the calendar can't be read, slides are made from the events feed instead, for one-off events (titles on
+  // the calendar at most maxRepeats times)
+  eventSlides: { days: 365, max: 20, maxRepeats: 3 },
   kiddushSlide: false,                     // a full slide of the coming Kiddush weeks (the Kiddush is also on the events card)
   generatedEvery: 1,                       // one flyer after each of your own slides
 

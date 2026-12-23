@@ -14,7 +14,7 @@ The look follows a gold and copper palette on deep brown, with small gold sparks
 | Zmanim | Dawn, sunrise, latest Shema and Tefillah (Alter Rebbe), midday, earliest Mincha, sunset, nightfall. Times already past are dimmed; the next one is lit | Hebcal, for 3014 Lakeshore Ave |
 | Today's Study | Chumash, Tehillim, Tanya, Rambam (3 and 1 chapters) and Sefer HaMitzvot | chabad.org's Daily Study, through the site (see below) |
 | Upcoming Events / Kiddush | A card that turns its page every 10 seconds: the next two weeks of events (four at a time, with "Today", "Tomorrow" or "In 5 days"), then this week's Kiddush sponsor or "Open for sponsorship" with a QR code | The CiviCRM events calendar and the Kiddush board |
-| Slides | Every 40 seconds the zmanim, study and events step aside for two slides: the flyers of upcoming events, each with its date, "In 5 days" and a QR code to register, plus any extra pictures or videos | Featured events with a picture on the site's calendar; the **TV Slides** page in WordPress |
+| Slides | Every 40 seconds two slides take over the whole screen: the flyers of upcoming events, each with its date, "In 5 days" and a QR code to register, plus any extra pictures or videos | Featured events with a picture on the site's calendar; the **TV Slides** page in WordPress |
 | Bottom line | Location, address and phone, and the daily Shacharis | `footer` in `js/settings.js` |
 
 From candle lighting until havdalah on Shabbat and Yom Tov, the screen switches to a still "Shabbat Shalom" (or "Good Yom Tov") page with the times and the Kiddush sponsor. Nothing moves or changes on it: no clock, sparks, slides or video. To keep the screen running as usual instead, set `shabbat: 'normal'` in `js/settings.js`. Many shuls also put the TV on a power timer for Shabbat. Check with the Rabbi which is preferred.
@@ -35,9 +35,9 @@ Cloudflare keeps copies of the `.js`, `.css` and image files for up to 4 hours. 
 
 ## Adding slides and videos
 
-Slides appear in the lower right of the screen, two at a time, every 40 seconds (`homeSeconds` and `slidesPerTurn` in `js/settings.js`).
+Slides take over the whole screen, two at a time, every 40 seconds (`homeSeconds` and `slidesPerTurn` in `js/settings.js`). A flyer fills the screen above a bar with the event's name, date, "In 5 days" and a QR code to register.
 
-**Event flyers come on by themselves.** Every event marked as featured on the site's calendar that has a picture (the same ones shown on the home page) gets a slide with its flyer, from now until the event is over, up to 60 days ahead. Wide flyers, about 2.5 times as wide as they are tall, fill the space best. If an event has no picture, it doesn't get a slide.
+**Event flyers come on by themselves.** Every event marked as featured on the site's calendar that has a picture (the same ones shown on the home page) gets a slide with its flyer, from now until the event is over, as far ahead as the calendar goes (8 months). Wide flyers, a little over twice as wide as they are tall, fill the space best. If an event has no picture, it doesn't get a slide.
 
 For anything else, such as a video, a photo from last week, or a flyer that isn't a calendar event, use the TV Slides page:
 
@@ -48,7 +48,7 @@ Make a WordPress **page** with the slug `tv-slides`. Title it "TV Slides" and pu
 - **YouTube** embed block, or a YouTube link: plays to the end, muted. Some videos have embedding turned off by their owner. Those are skipped.
 - **Custom HTML** block with an `<iframe>`: shows that page for 12 seconds. This works for a published Google Slides deck.
 
-Changes appear on the TV within 10 minutes. The slide area is about 5:2, so wide pictures fill it best; use pictures at least 2400 pixels wide. Other shapes are shown whole, on a blurred copy of themselves.
+Changes appear on the TV within 10 minutes. Slides fill the whole screen, so 16:9 pictures at least 2560 pixels wide look best. Other shapes are shown whole, on a blurred copy of themselves.
 
 Slides that should always be there can also go in `slides` in `js/settings.js`. The file explains each kind, including a text slide with a headline over a photo.
 
