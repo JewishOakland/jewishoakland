@@ -290,6 +290,14 @@
     });
   }
 
+  // Today's Hayom Yom from a table keyed like Hebcal's converter, e.g. 'Tevet 12' or 'Adar II 14'.
+  // In a year with one Adar, Adar's entries are read from Adar II, where Purim falls.
+  function hayomYom(table, c) {
+    if (!table || !c || !c.hm || !c.hd) return null;
+    var e = table[(c.hm === 'Adar' ? 'Adar II' : c.hm) + ' ' + c.hd];
+    return e && e.text ? { text: String(e.text).trim(), source: e.source || '' } : null;
+  }
+
   // The Shabbat or Yom Tov happening now, or else the next one
   function currentOrNext(periods, date) {
     for (var i = 0; i < periods.length; i++) if (periods[i].end > date) return periods[i];
@@ -410,6 +418,7 @@
     whenText: whenText,
     hebrewDate: hebrewDate,
     hebrewDates: hebrewDates,
+    hayomYom: hayomYom,
     stripNikud: stripNikud,
     countdown: countdown,
     zmanimTiles: zmanimTiles,
