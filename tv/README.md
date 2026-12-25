@@ -19,7 +19,7 @@ The look follows a gold and copper palette on deep brown, with small gold sparks
 
 From candle lighting until havdalah on Shabbat and Yom Tov, the screen switches to a still "Shabbat Shalom" (or "Good Yom Tov") page with the times and the Kiddush sponsor. Nothing moves or changes on it: no clock, sparks, slides or video. To keep the screen running as usual instead, set `shabbat: 'normal'` in `js/settings.js`. Many shuls also put the TV on a power timer for Shabbat. Check with the Rabbi which is preferred.
 
-The screen checks the website every 10 minutes. It reloads itself at 3:30 AM each day. If the internet drops, it keeps showing the last information it had.
+The screen checks the website every 10 minutes. It reloads itself at 3:30 AM each day, and every 3 hours (`refreshHours`) to keep the TV's browser from running low on memory; that reload waits for the home view, also runs on Shabbat and Yom Tov (the still screen comes straight back from the saved times, so nothing flashes), and only happens when the website answers. If the internet drops, it keeps showing the last information it had.
 
 ## Putting it on the website
 

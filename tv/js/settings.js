@@ -82,5 +82,7 @@ window.TV_SETTINGS = {
   shabbat: 'static',
 
   refreshMinutes: 10,                      // check the website for changes this often
+  refreshHours: 3,                         // reload the whole page this often, to keep the TV's browser fresh, Shabbat too
+                                           // (never during a slide, and only when the website answers); 0 = never
   reloadAt: '03:30'                        // reload the whole page daily at this time to pick up changes to this app
 };
