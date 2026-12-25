@@ -195,6 +195,22 @@
     renderZmanim();
     checkRest();
     if (nowStamp().slice(9, 13) === S.reloadAt.replace(':', '') && Date.now() - startedAt > 3600000) location.reload();
+    freshen();
+  }
+
+  // A TV's built-in browser can run low on memory after hours of slides and drop back to its home screen, so the
+  // page reloads itself every settings.refreshHours, Shabbat and Yom Tov included: only on the home view (or the
+  // still Shabbat screen, which comes straight back from the saved times, see the start), and only after checking
+  // that the website answers, so a dropped connection can't leave the TV on an error page. If it can't reload yet,
+  // it tries again on a later tick.
+  var freshening = false;
+  function freshen() {
+    if (!S.refreshHours || freshening || inSpot || Date.now() - startedAt < S.refreshHours * 3600000) return;
+    if (navigator.onLine === false) return;
+    freshening = true;
+    fetch(location.href, { method: 'HEAD', cache: 'no-store' })
+      .then(function (r) { if (r.ok && !inSpot) location.reload(); else freshening = false; })
+      .catch(function () { freshening = false; });
   }
 
   /* ---------- this Shabbat ---------- */
@@ -683,6 +699,11 @@
   /* ---------- start ---------- */
 
   $('spot').classList.add('away');
+  // After a reload on Shabbat or Yom Tov, show the still screen at once from the last saved times, so the clock and
+  // sparks never flash up while the feeds load
+  data.hebcal = recall('hebcal') || [];
+  data.board = recall('board') || {};
+  checkRest();
   tick();
   setInterval(tick, 5000);
   setInterval(refresh, S.refreshMinutes * 60000);
